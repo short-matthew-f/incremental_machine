@@ -1,31 +1,9 @@
+import {layoutOf,pixels} from './layout.js'
 import { chapter,partType,fmt } from './engine.js'
 import { overview,pedestal,device,core,link,icon } from './art.js'
 const $=id=>document.getElementById(id)
 const board=$('assembly'), svg=$('machine')
-let points, bounds, arm, knob, rotors, slides, belts, needles, marker, angle, screen
-function positions(s){
-  const taken=new Set(['0,0'])
-  const entries=[{id:0,x:0,y:0}]
-  const dir=[[1,0],[0,-1],[-1,0],[0,1]]
-  for (const id of s.parts.slice(1)) {
-    const options=[]
-    for (const parent of entries) for (const [dx,dy] of dir){
-      const x=parent.x+dx,y=parent.y+dy
-      if(taken.has(x+','+y)) continue
-      // Each branch favours a different direction. Keep the silhouette compact on phones.
-      const bias=[x,y,-x][id%3] || 0
-      const score=x*x*1.17+y*y+.58*bias+.26*y+Math.sin(x*13+y*7+chapter(s))*.27
-      options.push({x,y,id,parent,score})
-    }
-    let best=options.sort((a,b)=>a.score-b.score)[0]
-    if(id===1) best=options.find(p=>p.x===1)
-    if(id===2) best=options.find(p=>p.x===1&&p.y===-1)
-    taken.add(best.x+','+best.y)
-    entries.push(best)
-  }
-  for (const pt of entries) { pt.x*=187;pt.y*=186 }
-  return entries
-}
+let points, bounds, animate, marker, screen
 export function draw(s,installed){
   if(s.phase==='complete'||s.phase==='ascend'){
     bounds=null
@@ -33,7 +11,7 @@ export function draw(s,installed){
     svg.innerHTML=overview(s,s.phase==='complete').replace('<svg ','<svg x="-215" y="-205" width="430" height="405" ')
     return
   }
-  points=positions(s)
+  points=pixels(layoutOf(s))
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
   const cores=s.cores.slice(-8)
   const coreWidth=cores.length?Math.min(cores.length,4)*120:0
@@ -63,11 +41,7 @@ export function draw(s,installed){
     })
   }
   svg.innerHTML=body
-  arm=$('arm');knob=$('knob')
-  rotors=Array.from(svg.querySelectorAll('[data-spin]'),el=>[el,+el.dataset.spin])
-  slides=Array.from(svg.querySelectorAll('[data-piston]'),el=>[el,+el.dataset.piston])
-  belts=Array.from(svg.querySelectorAll('[data-belt]'))
-  needles=Array.from(svg.querySelectorAll('.needle'))
+  animate=motion(svg)
   marker=null
   $('glow').hidden=true
   frame(s)
@@ -111,14 +85,24 @@ function mark(id) {
     glow.innerHTML=icon('bolt',34)
   }
 }
+export function motion(svg){
+  const arm=svg.querySelector('[data-arm]'), knob=svg.querySelector('[data-knob]')
+  const rotors=Array.from(svg.querySelectorAll('[data-spin]'),el=>[el,+el.dataset.spin])
+  const slides=Array.from(svg.querySelectorAll('[data-piston]'),el=>[el,+el.dataset.piston])
+  const belts=Array.from(svg.querySelectorAll('[data-belt]'))
+  const needles=Array.from(svg.querySelectorAll('.needle'))
+  return (turns,speed)=>{
+    const angle=51+turns*360
+    arm.setAttribute('transform','rotate('+angle+')')
+    knob.setAttribute('transform','translate(0 -94) rotate('+-angle+')')
+    for(const el of needles)el.setAttribute('transform','rotate('+Math.min(100,-70+32*speed)+')')
+    for(const [el,ratio] of rotors)el.setAttribute('transform','rotate('+(angle*ratio%360)+')')
+    for(const [el,k] of slides)el.setAttribute('transform','translate(0 '+(Math.sin(turns*Math.PI*2)*18*k)+')')
+    for(const el of belts)el.setAttribute('stroke-dashoffset',turns*128%16)
+  }
+}
 export function frame(s) {
-  angle=51+s.angle*360
-  arm.setAttribute('transform','rotate('+angle+')')
-  knob.setAttribute('transform','translate(0 -94) rotate('+-angle+')')
-  for(const el of needles)el.setAttribute('transform','rotate('+Math.min(100,-70+32*(s.run?.speed||0))+')')
-  for(const [el,ratio] of rotors)el.setAttribute('transform','rotate('+(angle*ratio%360)+')')
-  for(const [el,k] of slides)el.setAttribute('transform','translate(0 '+(Math.sin(s.angle*Math.PI*2)*18*k)+')')
-  for(const el of belts)el.setAttribute('stroke-dashoffset',s.angle*128%16)
+  animate(s.angle,s.run?.speed||0)
   const id=s.run?.spark??null
   if(id!==marker)mark(id)
 }

@@ -249,3 +249,70 @@ dialog .big{margin-top:16px;font-size:20px;height:51px;width:100%;margin-bottom:
   .brand b{font-size:18px}
   .money svg{width:21px}
 }
+/* Workshop controls and full-screen assembly bench */
+#placement{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:0 13px 8px;font-size:14px}
+#placement button{display:flex;align-items:center;gap:5px;min-height:36px;color:#096968}
+#placement #mode{color:var(--ink)}
+#mode span{display:block;border:2px solid var(--ink);background:#bcccd0;border-radius:14px;width:33px;padding:2px}
+#mode span:after{content:"";display:block;width:12px;height:12px;background:#fff;border:1px solid var(--ink);border-radius:100%;transition:transform .15s}
+#mode[aria-pressed=true] span{background:#4bd4b8}
+#mode[aria-pressed=true] span:after{transform:translateX(11px)}
+#placement #sandbox{background:#ffdc73;color:var(--ink);padding:0 9px;border-radius:10px}
+#bench{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#20465a;color:var(--cream);border:none;border-radius:0;padding:0;box-shadow:none;margin:0;overflow:hidden}
+#bench[open]{display:flex;flex-direction:column}
+.benchHead,.benchFoot{padding:12px var(--gutter);flex:none;background:var(--navy);z-index:1}
+.benchHead{display:flex;align-items:center;gap:12px;padding-top:calc(12px + var(--safe));border-bottom:4px solid #102835}
+.benchHead>div{flex:1}
+.benchHead h2{font-size:26px;margin:0;padding:0}
+#benchSub{color:#a6d6e0;font-size:14px}
+#undo svg{transform:scaleX(-1)}
+#bench button:disabled{opacity:.48}
+#spin[aria-pressed=true]{color:#5bf4d1}
+#surface{position:relative;min-height:0;flex:1;touch-action:none;overflow:hidden;background:radial-gradient(ellipse,#2c6374,#193c54)}
+#draft{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#draft:active{cursor:grabbing}
+#draft [data-cell]{cursor:pointer;outline:none}
+#draft [data-cell]:focus-visible .rim{stroke:white;stroke-width:10}
+#draft .port .rim{fill:#1d5260;stroke:#76ecd8;stroke-width:5;stroke-dasharray:11 10}
+#draft .port .plus{fill:#71f4d3;stroke:none}
+#draft .pending .rim,#draft .chosen .rim{fill:#ffd55740;stroke:#ffdc5a;stroke-width:7}
+@media(hover:hover){#draft .port:hover .rim{fill:#197d7c;stroke:#fff}}
+#zoom{position:absolute;bottom:10px;right:var(--gutter);display:flex;align-items:center;border:2px solid #101f30;border-radius:12px;background:var(--navy);overflow:hidden}
+#zoom button{display:grid;place-items:center;height:38px;width:42px;font:24px var(--title)}
+#fit{background:#31556d}
+.benchFoot{text-align:center;color:var(--ink);background:var(--cream);border-top:4px solid var(--ink);padding-bottom:calc(16px + var(--foot))}
+#instruction{font-size:16px;line-height:1.25;margin:0 auto 12px}
+#tray,#actions{display:flex;justify-content:center;align-items:stretch;margin:auto;gap:10px;max-width:640px}
+#tray button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;font:17px var(--title);padding:6px 0;border:2px solid var(--ink);border-radius:13px;box-shadow:0 3px var(--ink);background:#fffcf0;touch-action:none;cursor:grab}
+#tray button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 3px #fff6bd,0 3px var(--ink)}
+#tray svg{width:56px}
+#actions .big{height:50px;font-size:21px;margin:0 0 6px;flex:1}
+#actions #confirm{flex:1.8;gap:7px}
+#actions span{display:flex;align-items:center;gap:4px}
+@media(max-width:510px){
+  #placement{margin:0 10px 5px;font-size:clamp(11px,3.4vw,14px)}
+  #placement #sandbox{padding:0 6px}
+  .benchHead{gap:8px}
+  .benchHead h2{font-size:22px}
+  #benchSub{font-size:12px}
+  .benchFoot{padding:10px 9px calc(15px + var(--foot))}
+  #instruction{font-size:14px;margin-bottom:9px}
+  #tray{gap:5px}
+  #tray button{font-size:clamp(11px,3.3vw,16px);border-radius:9px}
+  #tray svg{width:min(10vw,46px)}
+  #actions .big{font-size:17px;padding:0 7px}
+  #actions #confirm{gap:4px}
+  #zoom button{height:36px;width:39px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .benchHead{padding-block:calc(5px + var(--safe)) 6px}
+  .benchHead h2{display:inline;font-size:20px;margin-right:14px}
+  .benchFoot{padding-block:6px calc(10px + var(--foot))}
+  #tray button{flex-direction:row;font-size:14px;gap:3px;padding:3px}
+  #tray svg{width:29px}
+  #instruction{font-size:13px;margin-bottom:6px}
+  #actions .big{height:40px}
+  #placement{margin-bottom:2px}
+}
+#ghost{pointer-events:none;position:fixed;z-index:2;transform:translate(-50%,-50%);opacity:.85}
+#clearBench{position:absolute;bottom:10px;left:var(--gutter);border:2px solid #101f30;border-radius:12px;background:var(--navy);min-height:40px;padding:0 16px;font:17px var(--title)}

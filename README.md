@@ -8,6 +8,12 @@ Spin a hand crank, connect a gear and fit the first belt pulley. Hold for steady
 - A big machine holds six compressed builds. Ascension turns the entire assembly into a universal part with a permanent power. New challenges change the rules of the following builds.
 - The universal machine comes to life after three ascensions. The finished machine stays available to view.
 
+## Place parts by hand
+
+[Open Free build](https://short-matthew-f.github.io/incremental_machine/?workbench) to experiment without spending coins. Pick a part from the tray and tap a plus sign, or drag directly onto the grid. The workbench saves separately from the campaign. Pause the preview to examine a connection, zoom in for crowded builds, or use Undo to reverse a move or clear.
+
+In the campaign, open **Upgrades → Parts** and enable **Place by hand**. Select an affordable part, preview different connections and press **Install** to pay for it. Turning automatic placement back on keeps your layout. **Rearrange** lets you move parts or swap two of them at no cost. Save the layout when you like the result. The crank stays fixed and every part must have a path to it. Positions change the shape of the build and where sparks appear. Production rates stay the same.
+
 ## Install and save
 
 On iPhone, open the game in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if offered. Start playing in the installed app to keep progress there. Game saves are local to the browser or installed web app. Clearing site data removes the save.

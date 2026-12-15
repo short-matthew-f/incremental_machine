@@ -71,7 +71,7 @@ export function crank(ch=0) {
     p('M-15 0L-11 -88Q0 -106 11 -88L15 0A15 15 0 0 1 -15 0Z',gold,3)+p('M-8 -19L-6 -70','none',4,light)+p('M7 -20L6 -65','none',3,'#dd7f27')+
     c(0,0,11,'#fff2b0',2.8)+bolt(0,0,7)+c(0,-88,17,metal,4)+c(0,-91,11,ink)
   const knob=c(0,5,24,'#9e2f31',4)+c(0,0,24,'#cf3639',4)+c(0,-4,21,red,0)+p('M-17 -7Q-14 -17 -3 -18','none',5,'#ffc491')+c(6,-17,2.6,'#ffd7ab',0)+p('M12 12Q16 9 17 4','none',3,'#f44639')
-  return shell+g(bar+g(knob,'translate(0 -94) rotate(-51)','id="knob"'),'rotate(51)','id="arm"')
+  return shell+g(bar+g(knob,'translate(0 -94) rotate(-51)','id="knob" data-knob=""'),'rotate(51)','id="arm" data-arm=""')
 }
 function gear(color,r=82,n=16,spokes=6){
   return g(cog(80,n,ink,5)+g(cog(79,n,color,3)+c(0,0,60,'none',2.5)+c(0,0,51,'#294555',4)+

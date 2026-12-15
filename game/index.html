@@ -45,9 +45,36 @@
   <div class="shop-head"><h2>Workshop</h2><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
   <div id="result"></div>
   <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button></div>
+  <div id="placement">
+    <button id="mode" aria-pressed="false"><span></span>Place by hand</button>
+    <button id="arrange">Rearrange</button>
+    <button id="sandbox">Free build</button>
+  </div>
   <div id="rows"></div>
   <div class="shop-foot"><button id="next" class="big red"></button></div>
 </aside>
 <dialog id="dialog"><button id="close" data-icon="close" aria-label="Close" class="square"></button><div id="content"></div></dialog>
+<dialog id="bench" aria-labelledby="benchTitle">
+  <div class="benchHead">
+    <button class="square" id="back" aria-label="Leave workbench" data-icon="close"></button>
+    <div><h2 id="benchTitle"></h2><span id="benchSub"></span></div>
+    <button class="square" id="undo" aria-label="Undo last move" data-icon="rotate"></button>
+    <button class="square" id="spin" aria-label="Toggle test run"></button>
+  </div>
+  <div id="surface">
+    <svg id="draft" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <button id="clearBench" hidden>Clear</button>
+    <div id="zoom"><button aria-label="Zoom out" id="minus">−</button><button aria-label="Fit machine" id="fit" data-icon="focus"></button><button aria-label="Zoom in" id="plus">+</button></div>
+  </div>
+  <div id="ghost" hidden></div>
+  <div class="benchFoot">
+    <div id="instruction" role="status"></div>
+    <div id="tray"></div>
+    <div id="actions">
+      <button class="big yellow" id="cancel">Cancel</button>
+      <button class="big red" id="confirm"></button>
+    </div>
+  </div>
+</dialog>
 <script src="./app.js" type="module"></script>
 </body></html>

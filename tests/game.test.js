@@ -1,3 +1,4 @@
+import {layoutOf, relocate, sockets} from '../game/layout.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fresh,available,stats,price,step,hit,finish,start,buy,ascend,nextBuild,count,partName,partType,plans,greatNames } from '../game/engine.js'
@@ -76,4 +77,58 @@ test('build all 18 machines, ascend three times and stop',()=>{
   assert.equal(s.phase,'complete')
   start(s);assert.equal(s.run,null)
   assert(!nextBuild(s,0))
+})
+
+
+test('legacy builds keep their positions with automatic and manual placement mixed',()=>{
+  const s=fresh()
+  delete s.layout
+  s.phase='shop'
+  s.coins=100000
+  assert(buy(s,'part',1))
+  assert(buy(s,'part',2))
+  const old=layoutOf(s)
+  assert.deepEqual(old.map(p=>[p.x,p.y]),[[0,0],[1,0],[1,-1]])
+  const coins=s.coins
+  for(const spot of [{x:1,y:0},{x:2,y:2},{x:0,y:.5},null]){
+    assert(!buy(s,'part',3,spot))
+    assert.equal(s.coins,coins)
+    assert.deepEqual(layoutOf(s),old)
+  }
+  assert(buy(s,'part',3,{x:0,y:1}))
+  const customized=JSON.parse(JSON.stringify(s))
+  assert(buy(customized,'part',4))
+  assert.deepEqual(layoutOf(customized).slice(0,4),layoutOf(s))
+  assert.deepEqual(layoutOf(s).slice(0,3),old)
+})
+test('drive gear and belt follow the chosen direction and never leave disconnected parts',()=>{
+  const s=fresh()
+  s.phase='shop'
+  s.coins=100000
+  assert(buy(s,'part',1,{x:-1,y:0}))
+  assert(!buy(s,'part',2,{x:1,y:0}))
+  assert(buy(s,'part',2,{x:-2,y:0}))
+  assert(!relocate(s.layout,1,{x:1,y:0}))
+  assert(!relocate(s.layout,0,{x:0,y:-1}))
+  assert(!relocate(s.layout,2,{x:0,y:0}))
+  const swapped=relocate(s.layout,1,{x:-2,y:0})
+  assert.equal(swapped[1].parent,2)
+  assert.equal(swapped[2].parent,0)
+  assert.equal(s.layout[1].x,-1)
+  assert(relocate(s.layout,2,{x:-1,y:1}))
+})
+test('all hand-placed parts compress, with placement preference retained on the new crank',()=>{
+  const s=fresh()
+  s.phase='shop'
+  s.manual=true
+  while(s.parts.length<count){
+    const id=available(s)[0]
+    s.coins=price(s,'part',id)
+    const open=sockets(layoutOf(s),id)
+    assert(buy(s,'part',id,open.at(-1)))
+  }
+  assert.equal(s.layout.length,count)
+  assert(nextBuild(s,2))
+  assert.equal(s.manual,true)
+  assert.deepEqual(layoutOf(s),[{id:0,x:0,y:0}])
 })

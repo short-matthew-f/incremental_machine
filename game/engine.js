@@ -1,3 +1,4 @@
+import {addPart} from './layout.js'
 // A turn is the common clock for production, animation and every attached device.
 export const plans = [
   ['Crankworks','Clockwork','Flywheel','Stamp press','Governor','Coin mint'],
@@ -67,11 +68,11 @@ const devices = ['crank','gear','belt','gear','special0','gear','special1','twin
 export const partType = i => devices[i]
 export const partName = (s,i) => baseParts[i]?.startsWith('s') ? plans[chapter(s)][2 + Number(baseParts[i][1])] : baseParts[i]
 export function fresh(cores=[]) {
-  return {cores, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
+  return {cores, layout:null, manual:false, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
 }
 function resetSmall(s,cores){
-  const {sound,reduced,rounds,total,turns,universe}=s
-  Object.assign(s,fresh(cores),{sound,reduced,rounds,total,turns,universe,last:null})
+  const {sound,reduced,rounds,total,turns,universe,manual}=s
+  Object.assign(s,fresh(cores),{sound,reduced,rounds,total,turns,universe,manual,last:null})
 }
 export function nextBuild(s, choice) {
   if (s.phase!=='shop' || s.parts.length !== count || !relics[choice]) return false
@@ -116,11 +117,12 @@ export function price(s,kind,id) {
   const tier=tunes[id][3]+s.levels[id]*5
   return Math.ceil(base(s)*escalation(tier)*(9+3*tier+.14*tier*tier+.00027*tier**4.8)*difficulty(s)*late(tier))
 }
-export function buy(s,kind,id) {
+export function buy(s,kind,id,spot) {
   if(s.phase!=='shop') return false
   if(kind==='part' ? !available(s).includes(id) : !tunes[id] || s.parts.length<tunes[id][3] || s.levels[id]>=tunes[id][4]) return false
   const cost=price(s,kind,id)
   if(cost>s.coins) return false
+  if(kind==='part'&&!addPart(s,id,spot))return false
   s.coins-=cost
   if(kind==='part') s.parts.push(id)
   else s.levels[id]++

@@ -1,3 +1,4 @@
+import { openBench } from './bench.js'
 import {fresh,plans,stats,step,hit,finish,start,available,buy,price,tunes,partType,partName,fmt,count,chapter,cycle,effects,conditions,condition,relics,nextBuild,ascend,greatNames,ascensions} from './engine.js'
 import {icon,badge,svg,device,core,overview} from './art.js'
 import {draw,frame,pointer,payout,chain} from './scene.js'
@@ -36,6 +37,7 @@ function init(){
   if(s.phase==='running') settings()
   if(hasEnded()) journey(s.phase==='complete'?2:1)
   if(saveWarning)notice('Device storage unavailable. Progress may be lost.')
+  if(new URLSearchParams(location.search).has('workbench'))freeBuild()
   watchUpdates(save)
   requestAnimationFrame(loop)
 }
@@ -134,7 +136,7 @@ for(const el of [$('assembly'),$('drive')]){
   el.oncontextmenu=e=>e.preventDefault()
 }
 window.addEventListener('keydown',e=>{
-  if(modal.open||s.phase==='shop'||e.repeat)return
+  if(modal.open||$('bench').open||s.phase==='shop'||e.repeat)return
   if(e.key==='Escape')return settings()
   if(e.code!=='Space'||held||hasEnded()||e.target.matches('button:not(#drive)'))return
   e.preventDefault();enable()
@@ -145,14 +147,18 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>{if(e.code==='Space'&&held?.id==='space')release()})
 function loop(time){
-  const dt=Math.max(0,Math.min((time-previous)/1000,.1))
+  const dt=Math.max(0,Math.min((time-previous)/1000,.5))
   previous=time
   if(!modal.open&&s.run&&!document.hidden){
     const r=s.run,was=r.spark,boost=r.boost
-    drag*=Math.exp(-dt*4)
-    const gain=step(s,a,dt,held?1+drag:0)
+    // A slow frame should not lengthen a run. Integrate in short steps so
+    // the crank still accelerates smoothly when the browser skips frames.
+    const steps=Math.max(1,Math.ceil(dt/.05))
+    for(let i=0;i<steps;i++){
+      drag*=Math.exp(-dt/steps*4)
+      earned+=step(s,a,dt/steps,held?1+drag:0)
+    }
     if(was!==r.spark||(boost>0&&!r.boost))hints()
-    earned+=gain
     if(earned&&time-lastTick>150){
       payout(s,earned);fx('tick');lastTick=time;earned=0
     }
@@ -180,6 +186,10 @@ function list(){
   $('partsTab').classList.toggle('selected',tab==='part')
   $('tuneTab').classList.toggle('selected',tab==='tune')
   $('partsTab').textContent='Parts '+s.parts.length+'/'+count
+  $('placement').hidden=tab!=='part'
+  $('mode').setAttribute('aria-pressed',!!s.manual)
+  $('mode').hidden=s.parts.length===count
+  $('arrange').hidden=s.parts.length<2
   const option=(id,pic,title,text)=>{
     const cost=price(s,tab,id)
     return '<button class="option" data-buy="'+id+'" '+(cost>s.coins?'disabled':'')+'>'+pic+'<span class="info"><strong>'+title+'</strong>'+text+'</span><span class="cost">'+icon('coin',20)+fmt(cost)+'</span></button>'
@@ -213,10 +223,29 @@ $('rows').onclick=e=>{
   const button=e.target.closest('[data-buy]')
   if(!button)return
   const id=+button.dataset.buy
-  if(!buy(s,tab,id))return
+  if(tab==='part'&&s.manual){
+    openBench(s,'install',id,()=>installed(id))
+  } else if(buy(s,tab,id)) installed(tab==='part'?id:null)
+}
+function installed(id){
   enable();fx('buy')
-  if(tab==='part')draw(s,id)
+  if(id!==null)draw(s,id)
   refresh();list();save()
+}
+$('mode').onclick=()=>{
+  s.manual=!s.manual
+  list();save()
+}
+$('arrange').onclick=()=>openBench(s,'arrange',null,()=>installed())
+$('sandbox').onclick=freeBuild
+function freeBuild(){
+  openBench(s,'free',null,()=>{
+    if(new URLSearchParams(location.search).has('workbench')){
+      const url=new URL(location.href)
+      url.searchParams.delete('workbench')
+      history.replaceState(null,'',url.href)
+    }
+  })
 }
 for(const t of ['part','tune']) $(t==='part'?'partsTab':'tuneTab').onclick=()=>{
   tab=t;$('rows').scrollTop=0;list()
