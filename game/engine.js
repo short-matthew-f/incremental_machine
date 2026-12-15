@@ -1,0 +1,229 @@
+// A turn is the common clock for production, animation and every attached device.
+export const plans = [
+  ['Crankworks','Clockwork','Flywheel','Stamp press','Governor','Coin mint'],
+  ['Steamworks','Steam','Boiler','Steam piston','Condenser','Turbine'],
+  ['Volt Factory','Electric','Dynamo','Tesla coil','Capacitor','Arc relay'],
+  ['Star Foundry','Orbital','Orrery','Sun lens','Moon dial','Star forge'],
+  ['Time Engine','Temporal','Pendulum','Chronograph','Time spring','Echo clock'],
+  ['Infinity Engine','Infinite','Prism','Flux chamber','Infinity ring','Singularity']
+]
+export const relics = [
+  ['Motor','Keeps the whole machine turning hands-free. Each motor adds 42 RPM.','gear'],
+  ['Treasury','Multiplies all coin output by 1.5. Stacks with other treasuries.','coin'],
+  ['Reactor','Adds 5 seconds of stamina and two links to every chain.','bolt']
+]
+export const tunes = [
+  ['Grip','+22% manual speed per rank','hand',1,5],
+  ['Endurance','+2 seconds per run','bolt',2,6],
+  ['Brass teeth','+35% coins per turn','gear',3,6],
+  ['Oil bath','+0.45 seconds of coast after release','drop',4,3],
+  ['Chain drive','+1 link on each spark','spark',5,6],
+  ['Starter','+15 automatic RPM','play',7,6],
+  ['Hot streak','+40% spark payouts','fire',8,6],
+  ['Polish','×1.18 coins per turn','coin',10,6],
+  ['Ratchet','+12% chance of double coins per turn','rotate',12,6],
+  ['Ignition','Sparks appear 9% faster','bolt',15,5],
+  ['Overdrive','+0.6 seconds of boost after a spark','fast',18,5],
+  ['Compound gears','×1.2 to all speeds','gear',22,5],
+  ['Aftershock','+25% chance to repeat a spark','spark',26,4],
+  ['Limit break','+50% to all production per rank','star',30,4],
+  ['Belt tension','+20% to automatic speed','gear',34,6],
+  ['Diamond dies','×1.35 coins per turn','coin',36,6],
+  ['Reserve tank','+1.5 seconds per run','drop',38,5],
+  ['Chain gang','+2 links per spark','spark',40,5],
+  ['Booster','+10% speed while boosted','fast',42,4],
+  ['Jackpot','Add an extra payout to critical turns','star',45,4],
+  ['Doubles','×1.5 spark value','bolt',48,4],
+  ['Turbodrive','×1.3 speed','rotate',51,4],
+  ['Gold plating','×2 to all production','coin',54,3]
+]
+const baseParts = [
+  'Hand crank','Drive gear','Belt pulley','Idler gear','s0','Pawl wheel','s1','Twin gears','s2',
+  'Return belt','Ring gear','s3','Trip hammer','s0','Exhaust','Gear train','s1','Balance wheel',
+  's2','Double pulley','Press bank','s3','Timing wheel','s0','Piston bank','s1','Transmission',
+  's2','Camshaft','s3','Satellite gears','s0','s1','s2','s3','Master drive',
+  'Crank bank','s1','Jaw press','s2','V-belt','s3','Tachometer','s0','Ratchet','s2','Differential','s1','s3','Power takeoff','Pump','s2','s1','Split shaft','s0','s3','Counterweight','s1','s0','s3','Crown wheel'
+]
+export const count = baseParts.length
+export const chapter = s => Math.min(s.cores.length,plans.length-1)
+export const cycle = s => s.universe.length
+export const greatNames=['The Dynamo','The Observatory','The Cosmic Clock']
+export const ascensions=[
+  ['Solar drive','Adds 60 automatic RPM to every small machine.','gear'],
+  ['Lunar mint','Doubles the value of every turn and spark.','coin'],
+  ['Star battery','Adds 8 seconds of stamina and doubles spark payouts.','bolt']
+]
+export const conditions = [
+  'Gravity lowers hand speed by 35%. Motors keep full speed.',
+  'Fast leaks shorten each run by 20%. Fit reserve tanks.',
+  'Brief sparks reward quick reactions.',
+  'Cold starts delay automatic drives by 3 seconds.',
+  'Friction halves the time the crank can coast.',
+  'Short circuits cut boosts in half.'
+]
+export const condition = s => cycle(s) ? (chapter(s)+cycle(s)-1)%conditions.length : -1
+const devices = ['crank','gear','belt','gear','special0','gear','special1','twin','special2','belt','wheel','special3','press','special0','pipe','twin','special1','wheel','special2','belt','press','special3','gear','special0','press','special1','twin','special2','press','special3','twin','special0','special1','special2','special3','wheel',
+  'twin','special1','press','special2','belt','special3','wheel','special0','gear','special2','twin','special1','special3','wheel','pipe','special2','special1','twin','special0','special3','wheel','special1','special0','special3','crown']
+export const partType = i => devices[i]
+export const partName = (s,i) => baseParts[i]?.startsWith('s') ? plans[chapter(s)][2 + Number(baseParts[i][1])] : baseParts[i]
+export function fresh(cores=[]) {
+  return {cores, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
+}
+function resetSmall(s,cores){
+  const {sound,reduced,rounds,total,turns,universe}=s
+  Object.assign(s,fresh(cores),{sound,reduced,rounds,total,turns,universe,last:null})
+}
+export function nextBuild(s, choice) {
+  if (s.phase!=='shop' || s.parts.length !== count || !relics[choice]) return false
+  const cores=[...s.cores,choice]
+  if(cores.length===plans.length) {
+    s.cores=cores
+    s.phase='ascend'
+  } else resetSmall(s,cores)
+  return true
+}
+export function ascend(s,choice) {
+  if(s.phase!=='ascend'||!ascensions[choice]||s.universe.length>=greatNames.length)return false
+  s.universe.push({cores:s.cores,power:choice})
+  if(s.universe.length===greatNames.length) s.phase='complete'
+  else resetSmall(s,[])
+  return true
+}
+export function available(s) {
+  const n=s.parts.length
+  if (n<3) return [n]
+  // The three drive lines share their first axle, then advance independently.
+  return [0,1,2].map(lane => {
+    let i=3+lane
+    while(s.parts.includes(i)) i+=3
+    return i
+  }).filter(i=>i<count && (i!==count-1 || n===count-1))
+}
+const base = s => 10 ** (chapter(s)+cycle(s)*2)
+const escalation = n => 1.245 ** (n-1)
+function difficulty(s) {
+  // A new large machine starts with empty slots and permanent ascension powers.
+  const k=cycle(s)
+  return (1+chapter(s)*.5+(chapter(s)===5?2:0))*(1+k*.4)
+}
+function late(n) { return n<=32 ? 1 : 1.163**(Math.min(n,61)-32) }
+export function price(s,kind,id) {
+  const n=s.parts.length
+  if (kind==='part') {
+    const effort = n<3 ? [0,9,12][n] : (10+4*n+.24*n*n+.00052*n**4.8)* difficulty(s)*late(n)
+    return Math.ceil(base(s)*escalation(n)*effort)
+  }
+  const tier=tunes[id][3]+s.levels[id]*5
+  return Math.ceil(base(s)*escalation(tier)*(9+3*tier+.14*tier*tier+.00027*tier**4.8)*difficulty(s)*late(tier))
+}
+export function buy(s,kind,id) {
+  if(s.phase!=='shop') return false
+  if(kind==='part' ? !available(s).includes(id) : !tunes[id] || s.parts.length<tunes[id][3] || s.levels[id]>=tunes[id][4]) return false
+  const cost=price(s,kind,id)
+  if(cost>s.coins) return false
+  s.coins-=cost
+  if(kind==='part') s.parts.push(id)
+  else s.levels[id]++
+  return true
+}
+export function stats(s) {
+  const t=s.levels, n=s.parts.length, ch=chapter(s), rule=condition(s)
+  const cores=i=>s.cores.reduce((sum,c)=>sum+(c===i?1:0),0)
+  const powers=i=>s.universe.filter(u=>u.power===i).length
+  const units=i=>s.parts.filter(id=>devices[id]==='special'+i).length
+  const speed=(1.3**t[21])*(1.2**t[11])*(1+units(0)*.08)
+  return {
+    duration:(12 + 2*t[1]+5*cores(2)+8*powers(2)+units(2)+1.5*t[16])*(rule===1 ? .8 : 1),
+    power:base(s)*escalation(n)*(1+.35*t[2])*(1.18**t[7])*(1+.5*t[13])*(1+.15*units(1))*1.5**cores(1)*2**powers(1)*1.35**t[15]*2**t[22],
+    manual:(1+.22*t[0])*speed*(rule===0 ? .65 : 1), auto:(.25*t[5]+.7*cores(0)+powers(0))*speed*(1+.2*t[14]),
+    coast:(.25+.45*t[3])*(rule===4 ? .5 : 1), links:Math.min(n,2+t[4]+2*cores(2)+units(3)+2*t[17]),
+    spark:(1+.4*t[6])*1.5**t[20]*2**powers(2), critValue:2+t[19], crit:.12*t[8], interval:5*.91**t[9], boost:(1+.6*t[10])*(rule===5 ? .5 : 1), turbo:1.65+.1*t[18],rule, echo:.25*t[12], ch
+  }
+}
+export function start(s) {
+  if(s.phase!=='ready') return
+  const a=stats(s)
+  s.run={left:a.duration,earned:0, turns:0, speed:0, boost:0, spark:null, next:2.5, hits:0, best:0, combo:0, time:0}
+  s.phase='running'
+}
+function pay(s,amount) {
+  s.run.earned+=amount
+  s.coins+=amount
+  s.total+=amount
+}
+export const effects = [
+  'Every 8th turn powers a double stamp.',
+  'Steam builds as you spin. Reach full pressure for double output.',
+  'Each spark charges the grid for +25% output this run.',
+  'Solar flares triple production for two seconds every eight seconds.',
+  'Each spark winds the clock back by one second, up to six times.',
+  'Every 5th turn echoes the entire chain at full power.'
+]
+export function hit(s,a,random=Math.random) {
+  const r=s.run
+  if (!r || r.spark===null) return 0
+  r.hits++
+  r.combo++
+  r.best=Math.max(r.best,r.combo)
+  r.boost=a.boost
+  r.spark=null
+  r.next=a.interval
+  if(a.ch===4 && r.hits<=6) r.left=Math.min(a.duration,r.left+1)
+  const amount=a.power*a.links*a.spark*(random()<a.echo?2:1)*(1+.2*(r.combo-1))
+  pay(s,amount)
+  return amount
+}
+export function step(s,a,dt,input,random=Math.random) {
+  const r=s.run
+  if(!r) return
+  dt=Math.min(dt,r.left)
+  const target=((a.rule===3 && r.time<3?0:a.auto) + a.manual*input)*(r.boost>0?a.turbo:1)
+  r.speed+=(target-r.speed)*(1-Math.exp(-dt/(target>r.speed ? .08 : a.coast)))
+  r.time+=dt
+  r.boost=Math.max(0,r.boost-dt)
+  const rotation=r.speed*dt
+  // Above 150 RPM, a reduction gear keeps the artwork readable on small screens.
+  s.angle=(s.angle+Math.min(rotation,dt*(s.reduced?1:2.5)))%100
+  s.turns+=rotation
+  const old=Math.floor(r.turns)
+  r.turns+=rotation
+  let gain=0
+  for(let i=old+1;i<=Math.floor(r.turns);i++){
+    let value=a.power*(random()<a.crit?a.critValue:1)
+    switch(a.ch){
+      case 0: if(i%8===0) value*=2; break
+      case 1: value*=1+Math.min(1,i/32); break
+      case 2: value*=1+r.hits*.25; break
+      case 3: if(r.time%8>=6) value*=3; break
+      case 5: if(i%5===0) value+=a.power*a.links*a.spark; break
+    }
+    gain+=value
+  }
+  pay(s,gain)
+  if(s.parts.length>=3){
+    r.next-=dt
+    if(r.next<=0){
+      if(r.spark===null) {
+        r.spark=s.parts[Math.floor(random()*s.parts.length)]
+        r.next=a.rule===2?1.65:3.2
+      } else {
+        r.spark=null; r.combo=0; r.next=a.interval*.5
+      }
+    }
+  }
+  r.left=Math.max(0,r.left-dt)
+  return gain
+}
+export function finish(s) {
+  if(!s.run) return
+  s.last={earned:s.run.earned,turns:Math.floor(s.run.turns),hits:s.run.hits}
+  s.rounds++
+  s.run=null
+  s.phase='shop'
+}
+export function fmt(x) {
+  if(x>=1e21) return x.toExponential(2).replace('e+','e')
+  if(x<1000) return String(Math.floor(x))
+  const i=Math.min(6,Math.floor(Math.log10(x)/3))
+  return +(x/1000**i).toFixed(2)+['','K','M','B','T','Qa','Qi'][i]
+}

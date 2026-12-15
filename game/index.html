@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#183142">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Machine">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<title>The Perfect Machine</title>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><span id="logo"></span><span>THE PERFECT<br><b>MACHINE</b></span></div>
+  <div class="money"><i data-icon="coin" data-size="36"></i><strong id="balance">0</strong></div>
+  <div class="energy"><div><i data-icon="bolt"></i> Stamina <span id="remaining"></span></div><div class="track"><div id="fill"></div></div></div>
+  <div class="tools"><button id="sound" class="square" aria-label="Toggle sound"></button><button id="settings" aria-label="Settings" class="square" data-icon="gear"></button></div>
+</div></header>
+<main>
+  <div id="sky"></div>
+  <section id="stage">
+    <button id="blueprint" aria-label="Machine progress">
+      <span id="chapter"></span>
+      <span id="plan"></span>
+      <span id="progress"></span>
+    </button>
+    <div id="assembly"><svg id="machine" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg><div id="glow" hidden></div></div>
+    <div id="hint"></div>
+    <div id="particles"></div>
+  </section>
+  <div id="notice" role="status" hidden></div>
+</main>
+<footer>
+  <div class="deck">
+    <div class="meter"><div><i data-icon="gauge"></i><strong id="rpm">0</strong> RPM</div><div><i data-icon="coin" data-size="19"></i><span id="rate">0</span> / sec</div></div>
+    <button class="big red" id="drive"><i data-icon="rotate" data-size="32"></i><span>Hold to crank</span></button>
+    <button class="big yellow" id="shop"><i data-icon="wrench" data-size="27"></i><span>Upgrades</span><b id="dot" hidden>!</b></button>
+  </div>
+</footer>
+<aside hidden id="workshop" aria-label="Workshop">
+  <div class="shop-head"><h2>Workshop</h2><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
+  <div id="result"></div>
+  <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button></div>
+  <div id="rows"></div>
+  <div class="shop-foot"><button id="next" class="big red"></button></div>
+</aside>
+<dialog id="dialog"><button id="close" data-icon="close" aria-label="Close" class="square"></button><div id="content"></div></dialog>
+<script src="./app.js" type="module"></script>
+</body></html>
