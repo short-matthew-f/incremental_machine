@@ -14,9 +14,9 @@ export const resources=[
 export const events=[
   ['Spark','bolt','Tap to chain'],
   ['Golden gear','gear','Tap for a full chain!'],
-  ['Steam leak','drop','Vent into the pistons!'],
-  ['Resonance','resonance','Sync the shafts!'],
-  ['Runaway','fast','Race down this branch!'],
+  ['Steam leak','drop','Tap to vent steam!'],
+  ['Resonance','resonance','Tap to sync shafts!'],
+  ['Runaway','fast','Tap to race this branch!'],
   ['Miracle','star','Tap for a miracle!']
 ]
 const sum=values=>values.reduce((a,b)=>a+b,0)

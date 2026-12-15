@@ -1,8 +1,9 @@
 import { layoutOf, pixels, pitchX, pitchY, relocate, sockets } from './layout.js'
-import { network,roles,tooling,inherited,model,patterns,discovered } from './drive.js'
+import {turnChange,driven,neighbors,explain,layoutChange,activeBonuses,suggestSpot,suggestSwap,arrangeRecipe,purpose} from './guide.js'
+import { network,role,tooling,inherited,model,patterns,discovered } from './drive.js'
 import { fittings } from './catalog.js'
 import { systems } from './systems.js'
-import { chapter, count, plans, partName, partType, buy, price, fmt } from './engine.js'
+import { stats, chapter, count, plans, partName, partType, buy, price, fmt } from './engine.js'
 import { dressed, device, icon, link, svg } from './art.js'
 import { motion } from './scene.js'
 import { enable, sound } from './sound.js'
@@ -52,6 +53,17 @@ export function openBench(s,mode,id,onDone,target=null){
   const type=p=>free?p.type:partType(p.id,ch,s.universe.length)
   const label=p=>free?kits[p.page||0]?.parts.find(([kind])=>kind===p.type)?.[1]:partName(s,p.id)
   const previous=network(parts,type,ch,free?{}:s)
+  const base=free?null:stats(s)
+  const recommended=install?suggestSpot(s,parts,id):null
+  const suggest=$('suggest'),finder=$('findPart')
+  finder.hidden=free||install||parts.length<10
+  if(!finder.hidden){
+    finder.innerHTML='<option value="">Find a part…</option>'+parts.slice(1).map(p=>'<option value="'+p.id+'">'+label(p)+'</option>').join('')
+    finder.onchange=()=>{
+      selected=parts.find(p=>String(p.id)===finder.value)
+      recenter();render()
+    }
+  }
   const chosen=()=>({type:kit[choice][0],chapter:kit[choice][2]||0,page:+$('kitPage').value})
   const occupied=spot=>parts.find(p=>same(p,spot))
   const tick=()=>{enable();sound('buy',s.sound)}
@@ -65,10 +77,12 @@ export function openBench(s,mode,id,onDone,target=null){
     if(!w||!h)return
     const xs=parts.map(p=>p.x*pitchX), ys=parts.map(p=>p.y*pitchY)
     const x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys)
-    scale=Math.min(w/(x2-x1+pitchX*3.15),(h-(free?98:54))/(y2-y1+pitchY*3.15),1.2)*zoom
+    const wide=w>h*2.6&&w>520
+    const margin=wide?10:free||!finder.hidden?100:59
+    scale=Math.min((w-(wide?280:0))/(x2-x1+pitchX*3.15),(h-margin)/(y2-y1+pitchY*3.15),1.2)*zoom
     scale=Math.max(.008,scale)
     focusX=(x1+x2)/2+panX
-    focusY=(y1+y2)/2+panY+(free?4:25)/scale
+    focusY=(y1+y2)/2+panY+(wide?0:free||!finder.hidden?4:26)/scale
     const view=[focusX-w/scale/2,focusY-h/scale/2,w/scale,h/scale]
     draft.setAttribute('viewBox',view.join(' '))
     const background=draft.querySelector('#paper')
@@ -98,27 +112,84 @@ export function openBench(s,mode,id,onDone,target=null){
     const layout=pending?[...parts,pending]:parts
     const net=network(layout,type,ch,free?{}:s)
     const items=pixels(layout)
-    const delta=(val,n)=>val+(n===0?'':n>0?' ↑':' ↓')
-    const forecast=[['yieldBonus','+'+Math.round(net.yieldBonus*100)+'% yield'],['charge',+net.charge.toFixed(2)+' charge'],['pairs','+'+net.pairs+' links'],['coast','+'+net.coast.toFixed(2)+'s coast']]
-    $('forecast').textContent=forecast.map(([key,val])=>delta(val,net[key]-previous[key])).join(' · ')
     const focus=net.nodes[(selected??pending)?.id??added]
-    if(focus)$('instruction').textContent=label(focus)+' · '+roles[focus.group]+' · ×'+Math.abs(focus.ratio)+' speed · ×'+focus.torque+' torque'
     const found=free?[]:discovered(layout,ch).filter(i=>!s.patterns.includes(i))
-    if(found.length)$('instruction').textContent='Save to discover '+found.map(i=>patterns[i][0]).join(' + ')
-    else if(!focus&&!free&&!install&&target){
-      const [center,...ends]=patterns[target][2]
-      $('instruction').textContent='Place '+ends.map(i=>partName(s,i)).join(' + ')+' beside '+partName(s,center)
+    const changes=layoutChange(previous,net)
+    const line=$('instruction'),forecast=$('forecast')
+    const gains=activeBonuses(net)
+    forecast.textContent=changes||gains||'Every part gets power from the crank'
+    if(!free){
+      const after=stats({...s,parts:layout.map(p=>p.id),layout})
+      const coins=turnChange(base,after)
+      if(install||history.length){
+        forecast.textContent=base.power!==after.power?coins:history.length?'Same coins per turn':'Choose a spot to see your payout'
+        const extras=changes.split(' · ').filter(x=>!x.endsWith('coins')).join(' · ')
+        if(extras)forecast.textContent+=' · '+extras
+      }
     }
+    if(free&&!focus){
+      const {type:kind,chapter}=chosen()
+      line.textContent=purpose({kind,group:role(kind,chapter)})+' Tap + to fit. Drag to move.'
+    }
+    if(focus){
+      const source=net.nodes[focus.parent]
+      const header=(source?(source.id?label(source):'Crank')+' → ':'')+label(focus)
+      line.textContent=explain(net,focus.id,label)
+      const title=document.createElement('strong')
+      title.textContent=header+' · ×'+Math.abs(focus.ratio)+' speed · ×'+focus.torque+' torque'
+      line.prepend(title)
+    }else if(install){
+      const kind=type({id})
+      line.textContent=(id<=2?'':purpose({kind,group:role(kind,ch)})+' ')+'Tap a + or try the ★ spot. You can change it before paying.'
+    }else if(!free&&!install&&target){
+      const [center,...ends]=patterns[target][2]
+      line.textContent='Place '+ends.map(i=>partName(s,i)).join(' + ')+' beside '+partName(s,center)+'.'
+    }else if(!free&&!focus)line.textContent='Tap to trace a branch in gold. Mint rings show neighbors that work together. Try a swap for free.'
+    if(!finder.hidden)finder.value=selected?.id??''
+    const selectedId=selected?.id
+    const swap=selectedId&&!free&&!target?suggestSwap(s,parts,selectedId):null
+    const recipe=target&&!found.includes(target)?arrangeRecipe(parts,target):null
+    suggest.hidden=true
+    if(install&&(!pending||!same(pending,recommended))){
+      suggest.textContent='★ Try this spot'
+      suggest.hidden=false;suggest.onclick=()=>pick(recommended)
+    }else if(recipe){
+      suggest.textContent='Preview '+patterns[target][0]
+      suggest.hidden=false;suggest.onclick=()=>update(recipe,patterns[target][2][0])
+    }else if(swap){
+      suggest.textContent='Try swapping with '+label(swap)
+      suggest.hidden=false;suggest.onclick=()=>pick(swap)
+    }
+    if(found.length){
+      $('benchSub').textContent='Unlock '+found.map(i=>patterns[i][0]).join(' + ')+' on '+(install?'install':'save')
+    }else if(selected){
+      $('benchSub').textContent='Tap + to move or a part to swap'
+    }
+    const branch=focus?driven(net,focus.id):new Set()
+    const partners=focus?neighbors(net,focus.id):[]
     let body=grid+'<rect id="paper" fill="url(#squares)"/>'
     for(const p of items.slice(1))body+='<g data-ratio="'+net.nodes[p.id].ratio+'">'+link(p.x,p.y,p.parent.x,p.parent.y,type(p)==='belt')+'</g>'
     for(const [a,b] of net.joins){
       const u=net.nodes[a],v=net.nodes[b]
       body+='<path stroke="#82ffd8" stroke-dasharray="10 6" stroke-width="14" d="M'+u.x*pitchX+' '+u.y*pitchY+'L'+v.x*pitchX+' '+v.y*pitchY+'"/>'
     }
+    if(focus){
+      // The incoming shaft and downstream path are gold. Bonus neighbors
+      // have a separate mint outline even if powered by another branch.
+      for(const p of items){
+        if(!p.parent||p.id!==focus.id&&!branch.has(p.id))continue
+        body+='<path stroke="#ffcd42" stroke-dasharray="12 9" stroke-width="15" d="M'+p.parent.x+' '+p.parent.y+'L'+p.x+' '+p.y+'"/>'
+      }
+    }
     for(const p of [...items].reverse()){
       const cell=parts.find(item=>item.id===p.id)??pending
-      const cls=cell===selected?'chosen':cell===pending?'pending':''
+      const cls=cell===selected||p.id===added?'chosen':cell===pending?'pending':''
       let art=dressed(type(p),p.chapter??ch,free&&p.id?1:p.id,free?{}:s).replace(/id="(arm|knob)"/g,'')
+      if(focus&&p.id!==focus.id){
+        const important=p.id===focus.parent||branch.has(p.id)||partners.includes(p.id)
+        if(important)art='<circle r="87" stroke="'+(partners.includes(p.id)?'#67ffe1':'#ffd153')+'" stroke-width="9" fill="none"/>'+art
+        else art='<g opacity=".43">'+art+'</g>'
+      }
       if(p.id===added)art='<g class="snap">'+art+'</g>'
       const name=p.id?label(cell):'Crank'
       const mark=!free&&patterns[target]?.[2].includes(p.id)
@@ -129,7 +200,9 @@ export function openBench(s,mode,id,onDone,target=null){
     for(const cell of open){
       if(same(cell,pending))continue
       const pos=cell.x+','+cell.y
-      body+=at(cell.x*pitchX,cell.y*pitchY,port+hitbox,'data-cell="'+pos+'" class="port" tabindex="0" role="button" aria-label="Place at '+pos+'"')
+      const star=recommended&&same(cell,recommended)
+      const shape=star?rim+'<path class="plus" d="M0 -42L12 -13L44 -13L19 7L28 39L0 20L-28 39L-19 7L-44 -13L-12 -13Z"/>':port
+      body+=at(cell.x*pitchX,cell.y*pitchY,shape+hitbox,'data-cell="'+pos+'" class="port'+(star?' best':'')+'" tabindex="0" role="button" aria-label="'+(star?'Suggested spot at ':'Place at ')+pos+'"')
     }
     draft.innerHTML=body
     animation=motion(draft)
@@ -232,7 +305,7 @@ export function openBench(s,mode,id,onDone,target=null){
     const el=e.target.closest('[data-kit]')
     if(el&&e.detail===0)tool(+el.dataset.kit)
   }
-  $('benchTitle').textContent=free?'Free build':install?partName(s,id):'Rearrange'
+  $('benchTitle').textContent=free?'Free build':install?partName(s,id):target?patterns[target][0]:'Inspect & move'
   $('tray').hidden=!free
   $('actions').hidden=free
   $('kitPage').hidden=!free
@@ -253,7 +326,7 @@ export function openBench(s,mode,id,onDone,target=null){
     }else s.layout=parts
     bench.close('save')
   }
-  $('spin').onclick=()=>{running=!running;prompt()}
+  $('spin').onclick=()=>{running=!running;render()}
   $('undo').onclick=()=>{
     if(install)pending=null
     else if(history.length)parts=history.pop()

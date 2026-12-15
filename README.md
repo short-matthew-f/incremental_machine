@@ -10,12 +10,18 @@ Spin a hand crank, connect a gear and fit the first belt pulley. Hold for steady
 - Each compression opens three sockets in the current big machine. Complete the six builds and all 18 socket upgrades to ascend. The big machine becomes a permanent part of the universe.
 - Each ascension opens nine universal sockets. Fit all 27 parts across three ascensions to finish the game. Older completed saves keep their ending.
 
+## A quick route through the workshop
+
+After the belt, pick the **Flywheel** for a faster machine right away. Choose the **Speed pinion** if you plan to drive a generator, or the **Torque wheel** to feed a press. You can buy them in any order. A stalled hand crank pauses the clock once any active spark clears, except in the last second. A powered motor keeps running.
+
+At seven parts, look for **Workshop → Upgrades → Starter** to unlock hands-free runs. Each upgrade shows what changes at the next rank. You can review a bundle before buying it. Use **Undo** immediately after a purchase for a full refund, including a whole bundle. This covers one purchase and expires on another change, entering the Lab or leaving the workshop.
+
 ## The Invention Lab
 
 Open **Workshop → Lab** between runs. Your first discovery earns one insight. Earn more by completing runs, building parts, compressing and ascending. Insight, research, crew, journal entries and designs carry across all three scales. The game gives older saves credit for milestones already reached.
 
 - **Evolve** opens at four installed parts. Reinforce any part, then specialize its output shaft for speed or torque. Fit a planetary drive to generate power, or put a heavy flywheel upstream of a press. Each route has five stages. Stripping the housing returns every rivet. Rivets belong to this small machine and reset on compression.
-- **Research** opens at seven parts. Drag around eight schools and 216 nodes. Either fork opens the path to the next principle. Later tiers require ascension. Each school's final principle changes a rule, such as starting with full charge or restoring stamina on the first three sparks.
+- **Research** opens at seven parts. Browse eight schools and 216 nodes or use **Next affordable** to jump to a purchase you can make. Either fork opens the path to the next principle. Later tiers require ascension. Each school's final principle changes a rule, such as starting with full charge or restoring stamina on the first three sparks.
 - **Crew** opens at twelve parts. Train an Oiler, Engineer, Collector, Electrician, Inspector and Builder up to three times each. The Builder spends your coins only after you switch on auto-build. Hand placement suspends it.
 - **Flow** shows readings from your last run. The simulation follows connected shafts from rotation and torque through heat, steam, electricity, magnetism, light and time. Shorter routes lose less power. Steam and current can feed the motor and keep the drive moving after you release the crank. The first ascension unlocks one auxiliary dynamo on a second deck. The second unlocks a wormhole between two shafts. You can move both for free.
 - **Journal** records 24 discoveries, each worth one insight. Tap leaks to send pressure into the pistons. Catch a resonance to reward matched ratios or a runaway to race down a branch. When the motor feeds itself, keep a streak going for a chance at a mechanical miracle. Controlled Chaos counts 100 links across chains during one run.
@@ -45,13 +51,13 @@ After three upgrades, light all three Dynamo rails, trace five-star constellatio
 
 [Open Free build](https://short-matthew-f.github.io/incremental_machine/?workbench) to experiment without spending coins. Choose any of 33 trays at the top. Pick a part and tap a plus sign, or drag directly onto the grid. The workbench saves separately from the campaign. Pause the preview to examine a connection, zoom in for crowded builds, or use Undo to reverse a move or clear.
 
-In the campaign, open **Upgrades → Parts** and enable **Place by hand**. Select an affordable part, preview different connections and press **Install** to pay for it. Turning automatic placement back on keeps your layout. **Rearrange** lets you move parts or swap two of them at no cost. Save the layout when you like the result. The crank stays fixed and every part must have a path to it. The bench compares yield, charge, extra links and coasting to the original layout. Green connections indicate neighbor bonuses.
+In the campaign, open **Workshop → Parts** and enable **Place by hand**. Select an affordable part, tap the suggested socket or compare the coin previews on different branches, then press **Install** to pay for it. Turning automatic placement back on keeps your layout. **Inspect & move** lets you trace a branch in gold, move a part or swap two for free. From ten parts on, select a name to locate it on a crowded machine. Save the layout when you like the result. The crank stays fixed and every part must have a path to it. The bench compares yield, charge, extra links and coasting to the original layout. Green connections indicate neighbor bonuses.
 
 - Speed pinions double downstream speed. Torque wheels halve speed and double torque. Belts keep the direction of rotation. The simulated gearboxes limit ratios to ¼–4×.
 - Put presses on high-torque shafts and generators or flywheels on fast shafts. Weights beside presses add yield. Speed or Storage beside Generator adds charge, and beside Signal adds chain length.
 - Each generator fills a shared gauge. At 40 units it discharges for a temporary 55% speed boost. Chains travel through connected shafts. Signal parts extend a chain and Storage adds charge.
-- **Workshop → Designs** shows the ingredients for 12 permanent blueprints. Tap an available recipe to highlight the parts, arrange them so each touches the first part along an edge, then save. Equip one discovered design for free and switch between runs.
-- A starter builds speed after you release the crank. Holding still gives more power. In **Upgrades** you can buy several affordable ranks together, cheapest first.
+- **Workshop → Designs** shows the ingredients for 12 permanent blueprints. Tap a ready recipe, preview the suggested layout or arrange the parts yourself, then save. Each ingredient must share an edge with the first part. Equip one discovered design for free and switch between runs.
+- Hold the crank for extra power even with a Starter. In **Upgrades** you can buy several affordable ranks together, cheapest first.
 
 ## Install and save
 

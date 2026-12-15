@@ -203,6 +203,21 @@ export function motion(svg){
     for(const el of heads)el.setAttribute('transform','translate(0 '+(2*Math.cos(turns*32*Math.PI))+')')
   }
 }
+// Brief unloaded motion while fitting a part. The workshop never advances
+// the production clock or awards turns during this visual preview.
+let previewFrame
+export function testSpin(s){
+  cancelAnimationFrame(previewFrame)
+  const move=animate,then=performance.now()
+  function tick(now){
+    if(s.phase!=='shop'||move!==animate||!bounds)return
+    const t=Math.min(1,(now-then)/680)
+    const travel=.28*Math.sin(Math.PI*t)*Math.exp(-1.7*t)
+    move(s.angle+travel,Math.max(0,1-t)*1.4)
+    if(t<1)previewFrame=requestAnimationFrame(tick)
+  }
+  previewFrame=requestAnimationFrame(tick)
+}
 export function frame(s) {
   if(!bounds){
     if(!s.reduced)animate(performance.now()*.00022,.65)

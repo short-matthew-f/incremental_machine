@@ -38,28 +38,28 @@
 </main>
 <footer>
   <div class="deck">
-    <div class="meter"><div><i data-icon="gauge"></i><strong id="rpm">0</strong> RPM</div><div><i data-icon="coin" data-size="19"></i><span id="rate">0</span> / sec</div></div>
+    <div class="meter"><div><i data-icon="gauge"></i><strong id="rpm">0</strong> RPM</div><div><i data-icon="coin" data-size="19"></i><span id="rate">0</span><span id="rateUnit">/ sec</span></div></div>
     <button class="big red" id="drive"><i data-icon="rotate" data-size="32"></i><span>Hold to crank</span></button>
-    <button class="big yellow" id="shop"><i data-icon="wrench" data-size="27"></i><span>Upgrades</span><b id="dot" hidden>!</b></button>
+    <button class="big yellow" id="shop"><i data-icon="wrench" data-size="27"></i><span>Workshop</span><b id="dot" hidden>!</b></button>
   </div>
 </footer>
 <aside hidden id="workshop" aria-label="Workshop">
-  <div class="shop-head"><h2>Workshop</h2><button id="expand" aria-label="Expand workshop" aria-expanded="false">⌃</button><button id="runsTab" aria-label="Machine map" data-icon="focus"></button><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
-  <div id="result"></div>
+  <div class="shop-head"><h2>Workshop</h2><button id="expand" aria-label="Expand workshop" aria-expanded="false">⌃</button><button id="runsTab" aria-label="Machine map">Map</button><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
+  <div id="result" role="status"></div>
   <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button><button id="designs">Designs</button><button id="labButton">Lab</button></div>
   <div id="placement">
     <button id="mode" aria-pressed="false"><span></span>Place by hand</button>
-    <button id="arrange">Rearrange</button>
+    <button id="arrange">Inspect & move</button>
     <button id="sandbox">Free build</button>
   </div>
   <div id="rows"></div>
-  <div class="shop-foot"><button id="next" class="big red"></button></div>
+  <div class="shop-foot"><button id="moreRows" hidden aria-label="Show more choices">More ↓</button><button id="next" class="big red"></button></div>
 </aside>
 <dialog id="dialog"><button id="close" data-icon="close" aria-label="Close" class="square"></button><div id="content"></div></dialog>
 <dialog id="lab" aria-label="Invention lab">
   <div class="benchHead"><button class="square" id="labClose" aria-label="Leave lab" data-icon="close"></button>
     <div><h2>Invention lab</h2></div><div id="stock"><strong id="insight"></strong><span id="rivets"></span></div></div>
-  <div id="labTabs"></div><div id="labNote"></div>
+  <div id="labTabs"></div><div id="researchJump" hidden><select aria-label="Research school" id="schoolPick"></select><button id="nextStudy">Next affordable</button></div><div id="labNote"></div>
   <div id="labPanel"></div><div id="labAction"></div>
 </dialog>
 <dialog id="bench" aria-labelledby="benchTitle">
@@ -70,9 +70,11 @@
     <button class="square" id="spin" aria-label="Toggle test run"></button>
   </div>
   <div id="surface">
+    <select id="findPart" aria-label="Find a part" hidden></select>
     <svg id="draft" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg>
     <select id="kitPage" aria-label="Parts collection" hidden></select>
     <button id="clearBench" hidden>Clear</button>
+    <button id="suggest" hidden></button>
     <div id="zoom"><button aria-label="Zoom out" id="minus">−</button><button aria-label="Fit machine" id="fit" data-icon="focus"></button><button aria-label="Zoom in" id="plus">+</button></div>
   </div>
   <div id="ghost" hidden></div>

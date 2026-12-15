@@ -1,5 +1,22 @@
 # The Perfect Machine playtest
 
+## Workshop usability review
+
+An independent AI playtester used touch controls in mobile Chromium at 390 × 844. It played the opening, sampled saves at 3, 6, 16 and 61 parts, compressed Crankworks and tried a Dynamo run. It returned at 360 × 720 to check the revised workshop. These are observations from a guided test of specific scenarios. We have no human retention data.
+
+| What got in the way | What changed |
+| --- | --- |
+| The first 12 seconds disappeared while the tester stopped cranking to read. | Once an unpowered crank stops, the clock waits for a hand. Active sparks and the final second still count down. |
+| The tester expected a Speed pinion to double payouts. Identical percentage labels made three choices look interchangeable. | Show the shared coin gain once. Explain the difference between branch speed, branch torque and the Flywheel’s whole-machine speed. Mark the Flywheel as an easy first choice. |
+| It was hard to see why moving a Stamp press mattered. | Show the input shaft, resulting ratio, neighbor bonus and total coins per turn. Trace the driven branch and suggest a useful socket or swap. |
+| The Starter was the most satisfying upgrade. The tester bought it in a bundle without realizing it. | Flag hands-free runs before and after purchase. Show the bundle contents, confirm each purchase, spin the machine briefly and offer one-step Undo. |
+| The third wheel could fall below the fold. A list of locked designs and a large research map made the next action hard to spot. | Keep all three first choices visible at 360 × 720. Add a scroll button, prioritize ready designs, preview recipes and jump to affordable research. |
+| A first research purchase appeared free. | Show the Journal reward when a discovery earns back the insight just spent. |
+
+**One placement comparison.** The same Stamp press earned a 1% layout bonus downstream of the Speed pinion at half torque. Directly after the Torque wheel it earned 4% from double torque and 6% from adjacency. That 10% layout bonus also came with a Coin foundry discovery. Equipping the blueprint is a separate choice. On the second pass the tester could compare both spots and confirm that Undo restored the price and reversed the discovery.
+
+**Remaining friction.** With 61 parts, a full view on a phone is too dense for precise finger selection. The part picker and zoom help. Players can also leave placement automatic and skip the Lab. Compression itself was clear in the test, and the first Dynamo payout bought a useful upgrade.
+
 ## Campaign pacing
 
 All nine simulated campaigns completed the 18 builds, 54 big sockets and 27 universal sockets. These times include a modeled pause between runs, purchases and Lab actions. They exclude breaks and extra time spent planning layouts or learning the controls. Three seeds per profile give a check on randomness. The ranges describe those simulations only.
@@ -38,7 +55,7 @@ JS
 
 ## Checks
 
-- The 24 engine tests cover shaft ratios, flow and feedback, event payouts, research forks, helper ranks, spending controls, evolutions and refunds, placement, checkpoint migration, archives, all upper mechanics and the ending.
+- The 28 engine tests cover shop forecasts, automatic layout suggestions, all 12 blueprint previews, shaft ratios, flow and feedback, event payouts, research forks, helper ranks, spending controls, evolutions and refunds, placement, checkpoint migration, archives, all upper mechanics and the ending.
 - The Chromium and WebKit suites exercise touch placement, swaps, bulk purchase, the Lab, file transfer, campaign controls, the universal finale and powering the universe from the first crank. Chromium checks automatic reload with an active save. Local WebKit checks offline startup by stopping the server.
-- Visual checks included 320 × 568, 393 × 852 with simulated 59 px top and 34 px bottom insets, and 844 × 390 landscape. A full-load check used a 61-part Infinity Engine with all six helpers, advanced transmissions, a second deck and a wormhole.
+- Workshop overflow checks covered ten viewport sizes from 320 × 568 to 1280 × 800. Visual checks included 568 × 320, 393 × 852 with simulated 59 px top and 34 px bottom insets, and 844 × 390 landscape. A full-load check used a 61-part Infinity Engine with all six helpers, advanced transmissions, a second deck and a wormhole.
 - A seven-second Chromium offline audio render of overlapping music, motor, impacts and event cues peaked at about 0.45 on a 0–1 scale, with silence at the end. Physical iPhone performance, status bar appearance and speaker balance still need hardware checks.

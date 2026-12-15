@@ -49,7 +49,7 @@ export function studyLock(s,i){
   if(node.world>generation(s))return 'Ascend '+node.world+'×'
   if(node.parts>lab.peak)return 'Build '+node.parts+' parts'
   if(node.requires.some(id=>!lab.known.includes(id)))return 'Requires '+studies[node.requires[0]].title
-  if(node.fork.length&&!node.fork.some(id=>lab.known.includes(id)))return 'Pick Form or Function above'
+  if(node.fork.length&&!node.fork.some(id=>lab.known.includes(id)))return 'Pick a bonus above'
   return ''
 }
 export function study(s,i){

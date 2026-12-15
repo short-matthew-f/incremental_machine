@@ -481,3 +481,62 @@ test('legacy data receives one-time research credit and paused runs have working
   step(copy,stats(copy),.05,1)
   assert(copy.run.flow.meters[0]>0)
 })
+
+import {partOffer,tuned,tuneChange,driven,layoutChange,neighbors,suggestSpot,arrangeRecipe,explain} from '../game/guide.js'
+
+test('wheel cards distinguish local ratios from whole-machine speed and match purchases',()=>{
+  const s=workshop(3),a=stats(s),copy=structuredClone(s)
+  const offers=[3,4,5].map(i=>partOffer(s,i,a))
+  assert.match(offers[0].copy,/branch speed/)
+  assert.match(offers[1].copy,/Whole machine/)
+  assert.match(offers[2].copy,/torque/)
+  assert.equal(offers[0].after.manual,a.manual)
+  assert(offers[1].after.manual>a.manual)
+  assert.equal(offers[2].after.manual,a.manual)
+  assert.deepEqual(s,copy)
+  for(const [i,offer] of offers.entries()){
+    const b=structuredClone(s)
+    assert(buy(b,'part',i+3))
+    assert.deepEqual(stats(b),offer.after)
+  }
+})
+test('a press earns more on a torque wheel, and the preview traces the real drive and side bonus',()=>{
+  const s=workshop(6)
+  const best=suggestSpot(s,s.layout,6)
+  assert.equal(best.parent,5)
+  const slow=structuredClone(s),fast=structuredClone(s)
+  buy(slow,'part',6,best)
+  buy(fast,'part',6,sockets(s.layout,6).find(q=>q.parent===3&&q.x===-2))
+  const a=stats(slow).net,b=stats(fast).net
+  assert.equal(a.yieldBonus,.1)
+  assert.equal(b.yieldBonus,.01)
+  assert.deepEqual(neighbors(a,6),[5])
+  assert.deepEqual([...driven(a,5)],[6])
+  assert(!driven(a,3).has(6))
+  assert.match(explain(a,6,n=>partName(slow,n.id)),/6% coins beside Torque wheel/)
+  assert.match(layoutChange(b,a),/\+9% coins/)
+  assert(slow.patterns.includes(2))
+})
+test('every blueprint can be previewed on a full auto build without altering the original',()=>{
+  for(let ch=0;ch<6;ch++){
+    const s=workshop(count)
+    const initial=structuredClone(s.layout)
+    for(const index of [1,2,3,4,5,6,7+ch]){
+      const plan=arrangeRecipe(s.layout,index)
+      assert(discovered(plan,ch).includes(index))
+      assert.deepEqual(s.layout,initial)
+      assert.deepEqual(restoreFile(backup({...s,layout:plan})).layout,plan)
+    }
+  }
+})
+test('upgrade previews reflect real ranks without spending money',()=>{
+  const s=workshop(count),a=stats(s),copy=structuredClone(s)
+  for(let i=0;i<tunes.length;i++){
+    const b=structuredClone(s)
+    const preview=tuned(s,[i])
+    assert(buy(b,'tune',i))
+    assert.deepEqual(stats(b),preview)
+    assert.doesNotMatch(tuneChange(i,a,preview),/undefined|NaN|Infinity/)
+  }
+  assert.deepEqual(s,copy)
+})

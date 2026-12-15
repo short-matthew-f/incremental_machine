@@ -3,6 +3,7 @@ import {layoutOf,relocate} from './layout.js'
 import {network,roles} from './drive.js'
 import {dressed,helper,icon,svg,instrument} from './art.js'
 import {motion} from './scene.js'
+import {driven,percent,layoutChange} from './guide.js'
 import {resources} from './flow.js'
 import {school,studies,studyLock,study,workers,hire,forms,formGate,depth,nextForms,evolve,strip,configure,entries,generation} from './invention.js'
 import {enable,sound} from './sound.js'
@@ -46,18 +47,34 @@ export function openLab(s,save,initial=0){
   function selectStudy(i,center=false){
     focus=i
     const n=studies[i],lock=studyLock(s,i)
+    $('schoolPick').value=n.branch
     const pin=$('node'+i)
     panel.querySelector('.picked')?.classList.remove('picked')
     pin.classList.add('picked')
     if(center){
-      panel.scrollLeft=pin.offsetLeft-panel.clientWidth/2+pin.offsetWidth/2
-      panel.scrollTop=pin.offsetTop-panel.clientHeight/2+pin.offsetHeight/2
+      const r=pin.getBoundingClientRect(),p=panel.getBoundingClientRect()
+      panel.scrollLeft+=r.left-p.left-p.width/2+r.width/2
+      panel.scrollTop+=r.top-p.top-p.height/2+r.height/2
     }
     bar.innerHTML='<div><b>'+n.title+'</b><small>'+n.effect+' · '+school[n.branch][0]+'</small></div>'+
       button(lock||n.cost+' insight','study',!!lock||!editable||l.insight<n.cost)
     if(!lock&&!editable)bar.querySelector('button').textContent='Between runs'
   }
+  const canStudy=n=>!studyLock(s,n.id)&&l.insight>=n.cost
+  $('schoolPick').onchange=e=>{
+    const branch=studies.filter(n=>n.branch===+e.target.value)
+    selectStudy((branch.find(canStudy)||branch.find(n=>!studyLock(s,n.id))||branch[0]).id,true)
+  }
+  $('nextStudy').onclick=()=>{
+    const n=[...studies.slice(focus+1),...studies.slice(0,focus+1)].find(canStudy)
+    if(n)selectStudy(n.id,true)
+  }
   function tree(){
+    $('schoolPick').innerHTML=school.map(([name],i)=>{
+      const count=studies.filter(n=>n.branch===i&&canStudy(n)).length
+      return '<option value="'+i+'">'+name+(count?' · '+count+' ready':'')+'</option>'
+    }).join('')
+    $('nextStudy').disabled=!editable||!studies.some(canStudy)
     const has=i=>l.known.includes(i)
     let body=''
     school.forEach(([name,iconName,tint],branch)=>{
@@ -69,7 +86,7 @@ export function openLab(s,save,initial=0){
           const hidden=t>0&&!has(i-3)&&!known
           return '<button id="node'+j+'" data-study="'+j+'" class="pin '+(known?'learned':lock?'locked':'open')+'">'+
             (hidden?'<b>?</b>':icon(known?'check':n.lane===0?n.icon:n.lane===1?'gear':'bolt',17))+
-            '<span>'+(hidden?'Sealed':n.lane===0?n.title:n.lane===1?'Form':'Function')+'</span></button>'
+            '<span>'+(hidden?'Sealed':n.lane===0?n.title:n.effect)+'</span></button>'
         }
         body+='<div class="tier">'+node(i)+'<div>'+node(i+1)+node(i+2)+'</div></div>'
       }
@@ -80,19 +97,26 @@ export function openLab(s,save,initial=0){
   }
   function transform(){
     const n=s.mods[id]||0,a=stats(s),current=a.net.nodes[id]
+    const children=driven(a.net,id)
+    const presses=[...children].filter(i=>a.net.nodes[i].group===3).length
+    const generators=[...children].filter(i=>a.net.nodes[i].group===4).length
+    const dependents=[presses&&presses+' press'+(presses===1?'':'es'),generators&&generators+' generator'+(generators===1?'':'s')].filter(Boolean)
+    const connection=dependents.length?'Drives '+dependents.join(' and ')+'.':children.size?'Drives '+children.size+' more '+(children.size===1?'part.':'parts.'):'End of this branch.'
     const preview=form=>{
       const build={...s,mods:{...s.mods,[id]:form}}
       const after=stats(build)
-      const diff=100*(after.power/a.power-1)
+      const diff=percent(a.power,after.power)
+      const changes=layoutChange(a.net,after.net).split(' · ').filter(x=>x&&!x.endsWith('coins'))
+      const perks=[diff+' coins/turn',...changes].join(' · ')
       const gate=formGate(form)
-      return '<article class="labCard">'+renderPart(id,build)+'<div><b>'+forms[form][0]+'</b><small>'+forms[form][1]+'</small><small>'+ratio(after.net.nodes[id])+'<br>'+(diff>=0?'+':'')+diff.toFixed(1)+'% turn value</small></div>'+
-        button(s.parts.length<gate?gate+' parts':depth(form)+' rivets','evolve'+form,!editable||s.parts.length<gate||s.rivets<depth(form))+'</article>'
+      return '<article class="labCard">'+renderPart(id,build)+'<div><b>'+forms[form][0]+'</b><small>'+forms[form][1]+'</small><small>'+ratio(after.net.nodes[id])+'<br>'+perks+'</small></div>'+
+        button(s.parts.length<gate?gate+' parts':depth(form)+' rivet'+(form>1?'s':''),'evolve'+form,!editable||s.parts.length<gate||s.rivets<depth(form))+'</article>'
     }
     panel.innerHTML='<div class="pages">'+(s.parts.length<4?'<p><b>Fit four parts to evolve your first mechanism.</b> Spend rivets here between runs. Your journal tracks new discoveries.</p>':'')+'<label class="selector">Installed part<select id="partPick">'+s.parts.map(i=>'<option value="'+i+'" '+(id===i?'selected':'')+'>'+partName(s,i)+' · '+forms[s.mods[i]||0][0]+'</option>').join('')+'</select></label>'+
       '<div id="specimen">'+renderPart(id)+'<div><small>'+roles[current.group]+' · Stage '+depth(n)+'/5</small><h3>'+forms[n][0]+'</h3>'+ratio(current)+'<div class="stagePips">'+[1,2,3,4,5].map(k=>'<i class="'+(depth(n)>=k?'lit':'')+'"></i>').join('')+'</div></div></div>'+
-      '<p>Speed favors generators. Torque favors presses. Each stage adds 1% output. Recover every rivet by stripping a part.</p>'+
+      '<p>'+connection+' Speed charges generators faster. Torque earns more at presses. Strip to get every rivet back.</p>'+
       (nextForms(n).map(preview).join('')||'<p>Fully evolved. This build will be preserved at compression.</p>')+
-      (n?button('Strip & recover '+depth(n)*(depth(n)+1)/2+' rivets','strip',!editable):'')+
+      (n?button('Strip & recover '+depth(n)*(depth(n)+1)/2+' rivet'+(n>1?'s':''),'strip',!editable):'')+
       '<p>Earn two rivets per installed part and one per run of six seconds or more with a full turn. Rivets reset on compression.</p></div>'
     $('partPick').onchange=e=>{id=+e.target.value;paint()}
     $('specimen').dataset.ratio=current.ratio
@@ -131,17 +155,19 @@ export function openLab(s,save,initial=0){
     l.seen=l.book.length;save()
   }
   function paint(preserve=false){
+    $('labNote').classList.remove('reward')
     const scroll=panel.scrollTop
     animate=null
     wallet()
     $('labTabs').innerHTML=panes.map((p,i)=>'<button data-page="'+i+'" aria-pressed="'+(page===i)+'">'+icon(icons[i],18)+p+(i===4&&page!==4&&l.seen<l.book.length?' ★':'')+'</button>').join('')
     $('labNote').textContent=[
-      l.peak<7?'Build 7 parts to begin research. Insight carries over.':l.known.length+'/216 · Drag to explore. Learn one fork to advance.',
+      l.peak<7?'Build 7 parts to begin research. Insight carries over.':l.known.length+'/216 · Pick either bonus to unlock the next row.',
       'Select a mechanism to change its transmission.',
       'Crew unlocks follow your largest build.',
       'Flow follows the shafts, including wormholes.',
       'A permanent record of your inventions.'
     ][page]
+    $('researchJump').hidden=page!==0
     bar.hidden=page!==0
     panel.className=page===0?'bluepaper':''
     ;[tree,transform,staff,plumbing,journal][page]()
@@ -168,6 +194,7 @@ export function openLab(s,save,initial=0){
     if(b.dataset.study!=null){selectStudy(+b.dataset.study);return}
     const act=b.dataset.act
     if(!act||!editable)return
+    const before=l.book.length
     let changed=false
     if(act==='study')changed=study(s,focus)
     if(act.startsWith('evolve'))changed=evolve(s,id,+act.slice(6))
@@ -188,6 +215,11 @@ export function openLab(s,save,initial=0){
     save();enable();sound('buy',s.sound)
     paint(true)
     if(!page){panel.scrollLeft=left;panel.scrollTop=top}
+    if(l.book.length>before){
+      const amount=l.book.length-before
+      $('labNote').textContent='★ '+entries[l.book.at(-1)][0]+' · Journal +'+amount+' insight'
+      $('labNote').classList.add('reward')
+    }
     if(!s.reduced)$(page===0?'node'+focus:page===1?'specimen':'insight').animate([{transform:'scale(.89)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:310})
   }
   function tick(now){
