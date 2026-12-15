@@ -1,4 +1,5 @@
 // Replay the shipped economy and all four upper-scale games with seeded inputs.
+import {fitPlan,resolveFault} from '../game/refit.js'
 import {fresh,plans,available,price,buy,tunes,stats,start,step,hit,finish,nextBuild,count,ascend,finishUniverse} from '../game/engine.js'
 import {options,cost,fitPart,startSystem,systemStep,systemInput,gap} from '../game/systems.js'
 import {study,studyLock,studies,workers,hire,evolve,nextForms,configure} from '../game/invention.js'
@@ -11,7 +12,7 @@ const profiles={
   active:{speed:1.55,sparks:.96,delay:.35,accuracy:.93,read:2,shop:1.5,modules:[1,1,0,1,1,2]}
 }
 const minutes=seconds=>+(seconds/60).toFixed(1)
-export function timeline(mode='steady',seed=7543){
+export function timeline(mode='steady',seed=7543,plan=-1){
   const cfg=profiles[mode],s=fresh()
   const random=()=>((seed=seed*16807%2147483647)/2147483647)
   let seconds=0,large=0,streak=0,worst=0,small=0,upper=0,soon=[],events=[],misses=0
@@ -79,9 +80,11 @@ export function timeline(mode='steady',seed=7543){
         start(s)
         let target=null,delay=0
         while(s.run.left>0){
-          const input=cfg.auto&&a.auto>=.7?0:cfg.speed
+          const coast=a.rig.mode===0&&(s.run.rig.rush||s.run.rig.wind>=2)
+          const input=coast||cfg.auto&&a.auto>=.7?0:cfg.speed
           step(s,a,.05,input,random)
           const r=s.run
+          if(r.rig?.fault&&mode==='active')resolveFault(s,a,true)
           if(r.spark!==target){
             target=r.spark
             if(target!=null)delay=random()<cfg.sparks?cfg.delay*(.7+.6*random()):Infinity
@@ -100,6 +103,10 @@ export function timeline(mode='steady',seed=7543){
           if(!buy(s,useTune?'tune':'part',useTune?tune:first))break
           purchases++
           seconds+=cfg.shop
+        }
+        if(plan>=0&&s.parts.length>=6&&!Object.keys(s.kits).length){
+          s.kits=fitPlan(s.layout,plan)
+          seconds+=cfg.shop*2
         }
         purchases+=lab()||0
         if(!s.design&&s.patterns.length>1)s.design=s.patterns[1]

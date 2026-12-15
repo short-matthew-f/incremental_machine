@@ -1,3 +1,4 @@
+import {signature,styles} from './refit.js'
 import {record as earn} from './invention.js'
 import {chapter,count,greatNames,plans,partName,partType,snapshot,relics,ascensions} from './engine.js'
 import {systems,point,TAU} from './systems.js'
@@ -148,6 +149,8 @@ export function openExplorer(state,save,initialScale=0){
       const record=live?snapshot(s):(unit===s?s.big:unit.assembly)?.archive?.[small]
       if(big<completed&&!s.lab.book.includes(17)){earn(s,17);save()}
       const snap=record??reconstruction(small,big)
+      const mode=signature(snap.kits)
+      if(mode>=0)$('exploreTitle').textContent=styles[mode][0]
       angle=snap.angle
       const pts=snap.layout,xs=pts.map(p=>p.x*pitchX),ys=pts.map(p=>p.y*pitchY)
       const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys)
@@ -155,7 +158,7 @@ export function openExplorer(state,save,initialScale=0){
       body=mechanism(pts,small,null,big,snap).replace(/id="(arm|knob)"/g,'')
       net=network(pts,p=>partType(p.id,small,big),small,snap)
       const status=live?'In progress':record?relics[unit.cores[small]][0]:'Legacy reconstruction'
-      info.textContent=status+' · '+pts.length+' parts'+(record?' · '+record.levels.reduce((a,b)=>a+b,0)+' ranks · '+patterns[record.design][0]:'')
+      info.textContent=status+(mode<0?'':' · '+styles[mode][2])+' · '+pts.length+' parts'+(record?' · '+record.levels.reduce((a,b)=>a+b,0)+' ranks · '+patterns[record.design][0]:'')
       choices=[]
     }else{
       const kind=universe?3:big
@@ -194,7 +197,7 @@ export function openExplorer(state,save,initialScale=0){
     }else{
       const n=Object.values(net.nodes).find(p=>Math.abs(loc.x-p.x*pitchX)<94&&Math.abs(loc.y-p.y*pitchY)<94)
       if(!n)return
-      const name=partName({cores:seq(small),universe:seq(big)},n.id)
+      const name=partName({cores:seq(small),universe:seq(big),kits:{[n.id]:n.kit}},n.id)
       $('exploreInfo').textContent=name+' · '+roles[n.group]+' · ×'+Math.abs(n.ratio)+' speed · ×'+n.torque+' torque'
       if(!state.reduced)pulse(stage,net,cascade(net,n.id,30).wave)
       enable();sound('spark',state.sound)
@@ -259,7 +262,11 @@ export function openExplorer(state,save,initialScale=0){
     changeZoom(old.d?now.d/old.d:1,now.x,now.y)
   }
   stage.onpointerup=e=>{
-    if(grip?.id===e.pointerId)grip=null
+    if(grip?.id===e.pointerId){
+      // On a busy frame release can arrive before the hold animation ticks.
+      grip=null
+      if(performance.now()-hold>=980){moved=true;transmit()}
+    }
     if(touches.delete(e.pointerId)&&!moved&&!echo)tap(e)
   }
   stage.onlostpointercapture=e=>{touches.delete(e.pointerId);if(grip?.id===e.pointerId)grip=null}

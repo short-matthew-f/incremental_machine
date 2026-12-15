@@ -621,3 +621,153 @@ test('a slowed or frozen last fraction of stamina always expires and ends paymen
     assert.deepEqual(before,s)
   }
 })
+
+import {fitPlan,fitCombo,styles,signature,resolveFault,secrets,heads,drives,unlocked} from '../game/refit.js'
+import {fitted} from '../game/art.js'
+
+test('a 43-part old build can try each plan without spending or losing a single chassis',()=>{
+  const s=workshop(43)
+  for(const field of ['kits','spare','patents','route','momentum','report'])delete s[field]
+  const old=stats(restoreSystems(s))
+  const stock=structuredClone(s)
+  for(let i=0;i<styles.length;i++){
+    s.kits=fitPlan(s.layout,i)
+    const a=stats(s)
+    assert.equal(a.rig.mode,i)
+    assert(a.rig.combos.includes(i))
+    assert.equal(Object.keys(s.kits).length,3)
+    assert.equal(s.coins,stock.coins)
+    assert.deepEqual(s.layout,stock.layout)
+    assert.deepEqual(s.levels,stock.levels)
+    assert.deepEqual(s.parts,stock.parts)
+    assert.deepEqual(s.patterns,stock.patterns)
+  }
+  s.kits={}
+  assert.deepEqual(stats(s),old)
+})
+
+test('all 200 combinations change the head and drive while keeping the selected shaft',()=>{
+  const s=workshop(43),models=new Set()
+  for(let i=0;i<heads.length*drives.length;i++){
+    s.kits={4:i}
+    const a=stats(s)
+    assert.equal(a.net.nodes[4].kind,heads[Math.floor(i/10)][1])
+    assert.equal(a.net.nodes[4].parent,s.layout[4].parent)
+    assert.equal(a.rig.tally[i%10],1)
+    assert.match(partName(s,4),new RegExp(drives[i%10][0]))
+    assert(trick(4,0,a.net).label)
+    const svg=fitted(i)
+    assert.doesNotMatch(svg,/NaN|undefined/)
+    models.add(svg)
+  }
+  assert.equal(models.size,200)
+})
+test('recipe previews apply all 12 interactions and disconnected tools lose the bonus',()=>{
+  const s=workshop(43)
+  for(let i=0;i<secrets.length;i++){
+    s.kits=fitCombo(s.layout,{},i)
+    const rig=stats(s).rig
+    assert(rig.combos.includes(i))
+    assert(rig.links.length>=1)
+    assert.deepEqual(fitCombo(s.layout,s.kits,i),s.kits)
+  }
+  const a=s.layout[3]
+  const far=s.layout.find(p=>p.id>3&&Math.abs(a.x-p.x)+Math.abs(a.y-p.y)>1)
+  s.kits={[a.id]:0,[far.id]:10}
+  assert.equal(stats(s).rig.unique,0)
+})
+function refitted(mode){
+  const s=workshop(43)
+  s.coins=0
+  s.kits=fitPlan(s.layout,mode)
+  s.phase='ready'
+  start(s)
+  return [s,stats(s)]
+}
+test('let go to sprint, mint on eighth turns or conduct a full third chain',()=>{
+  const [s,a]=refitted(0)
+  for(let i=0;i<44;i++)step(s,a,.05,1)
+  assert.equal(s.run.rig.wind,2)
+  const rpm=s.run.speed
+  for(let i=0;i<20;i++)step(s,a,.05,0)
+  assert(s.run.rig.rush>0&&s.run.speed>rpm*1.5)
+  finish(s)
+  assert.equal(s.report.count,1)
+  const peak=s.report.peak
+  s.phase='ready';start(s)
+  assert.equal(s.run.speed,Math.min(.35*peak,2*a.manual))
+  const [m,b]=refitted(1)
+  for(let i=0;i<200&&!m.run.rig.stamps;i++)step(m,b,.05,1,()=>.99)
+  assert.equal(m.run.rig.stamps,1)
+  assert(m.run.rig.extra>=7.99*b.power)
+  const [n,c]=refitted(2)
+  for(let i=1;i<=3;i++){
+    const links=n.run.links
+    n.run.spark=1
+    hit(n,c,()=>.5)
+    assert.equal(n.run.rig.full,i===3)
+    if(i===3)assert.equal(n.run.links-links,43)
+  }
+  assert(n.run.charge>=.75)
+  finish(m);finish(n)
+  assert.equal(m.report.count,1)
+  assert.equal(n.report.count,1)
+})
+test('malfunctions allow exactly one decision, including across a mid-run reload',()=>{
+  for(let mode=0;mode<3;mode++){
+    const [s,a]=refitted(mode)
+    for(let i=0;i<148;i++)step(s,a,.05,1)
+    assert(s.run.rig.fault>0)
+    const copy=restoreSystems(JSON.parse(JSON.stringify(s)))
+    const before=copy.coins
+    const amount=resolveFault(copy,stats(copy),true)
+    assert.equal(copy.coins,before+amount)
+    assert.equal(copy.run.rig.choice,1)
+    assert.equal(resolveFault(copy,a,true),0)
+    assert.equal(copy.coins,before+amount)
+    for(let i=0;i<60;i++)step(s,a,.05,1)
+    assert.equal(s.run.rig.choice,2)
+    assert.equal(resolveFault(s,a,true),0)
+  }
+})
+test('a hands-free railway completes, unlocks drives and survives transfer with refits',()=>{
+  const [s]=refitted(1)
+  s.levels[5]=6;s.levels[8]=6
+  s.spare=fitPlan(s.layout,2)
+  const a=stats(s)
+  for(let i=0;i<24&&s.route<100;i++){
+    if(i){s.phase='ready';start(s)}
+    while(s.run.left){
+      step(s,a,.05,0,()=>.1)
+      if(s.run.spark!=null)hit(s,a,()=>.5)
+    }
+    finish(s)
+  }
+  assert.equal(s.route,100)
+  for(let i=0;i<10;i++)assert(unlocked(s,i))
+  const restored=restoreFile(backup(s))
+  for(const field of ['kits','patents','route','momentum','spare'])assert.deepEqual(restored[field],s[field])
+  const bad=JSON.parse(backup(s))
+  bad.save.kits[3]=200
+  assert.throws(()=>restoreFile(JSON.stringify(bad)))
+})
+test('compressed styles are archived independently and still power later worlds',()=>{
+  const s=fresh()
+  s.patents=[0,2]
+  for(let chapter=0;chapter<6;chapter++){
+    s.phase='shop';s.coins=1e42
+    for(let i=1;i<61;i++)assert(buy(s,'part',i))
+    s.kits=fitPlan(s.layout,chapter%3)
+    assert(nextBuild(s,chapter%3))
+    assert.equal(signature(s.big.archive[chapter].kits),chapter%3)
+    if(!chapter)assert.deepEqual(stats(s).rig.legacy,[1,0,0])
+  }
+  s.big.built=Array.from({length:18},(_,i)=>i)
+  assert(ascend(s,0))
+  const copy=restoreFile(backup(s))
+  assert.deepEqual(copy.kits,{})
+  assert.deepEqual(copy.patents,[0,2])
+  const a=stats(copy)
+  assert.deepEqual(a.rig.legacy,[2,2,2])
+  assert(a.rig.speed>1&&a.rig.sparks>1&&a.rig.pay>1)
+})

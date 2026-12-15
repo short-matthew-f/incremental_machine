@@ -1,5 +1,28 @@
 # The Perfect Machine playtest
 
+## Refit experiments in v1.2.0
+
+Run `node tests/refit.js` for 1,200 simulated runs across 12, 43 and 58 parts. At each size all four machines start with the same frames, placement and upgrades. The table shows **income per run divided by the next part price at 43 parts**, averaged over 25 seeded runs per cell. A value of 1 buys the next part. The script uses a prepared build with every upgrade rank costing less than half the next part price. A real save can have different gearing, ranks and timing.
+
+| Plan | Motor only | Hold | Hold and catch sparks | Time releases, catch sparks and tap warnings |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 0.40 | 0.50 | 2.70 | 2.70 |
+| Brass Cyclone | 0.56 | 0.68 | 3.31 | 6.31 |
+| Penny Volcano | 1.00 | 1.22 | 4.97 | 4.97 |
+| Thunder Choir | 0.56 | 0.66 | 5.93 | 5.99 |
+
+Penny Volcano earned the most on motor power. Thunder Choir led while holding and catching. Brass Cyclone rewarded releasing the crank when wound. The last two columns assume the player catches every spark after roughly 0.55 seconds. The first three columns let each warning expire.
+
+Nine additional campaigns used seed 7543, equipping the same plan as soon as six parts were available on each small machine. All finished the universe. In the table each cell gives **minutes to first compression / minutes to finish**. Run `timeline(profile,7543,plan)` from `tests/timeline.js` with plan 0, 1 or 2 in table order. The default campaign below leaves original tools installed.
+
+| Plan | Active | Steady | Relaxed |
+| --- | ---: | ---: | ---: |
+| Brass Cyclone | 19.4 / 240.6 | 24.0 / 328.1 | 49.2 / 545.1 |
+| Penny Volcano | 21.9 / 256.0 | 28.3 / 364.1 | 46.4 / 493.0 |
+| Thunder Choir | 19.7 / 248.5 | 27.9 / 355.5 | 48.0 / 488.5 |
+
+A separate Chromium touch-layout check used a staged 43-part save with a Starter. One hold and release triggered a sprint. Letting the runaway expire gave the coast reward. Switching to Penny Volcano without buying upgrades delivered nine press payouts in 74 motor turns and unlocked Ghost. Previous build restored Brass Cyclone. This check used a 393 × 852 viewport with simulated safe areas.
+
 ## Workshop usability review
 
 An independent AI playtester used touch controls in mobile Chromium at 390 × 844. It played the opening, sampled saves at 3, 6, 16 and 61 parts, compressed Crankworks and tried a Dynamo run. It returned at 360 × 720 to check the revised workshop. These are observations from a guided test of specific scenarios. We have no human retention data.
@@ -59,7 +82,7 @@ JS
 
 ## Checks
 
-- The 32 engine tests cover shop forecasts, automatic layout suggestions, all 12 blueprint previews, shaft ratios, flow and feedback, event payouts, research forks, helper ranks, spending controls, evolutions and refunds, placement, checkpoint migration, archives, all upper mechanics and the ending.
-- The Chromium and WebKit suites exercise release and build labels, trick previews, live trick activation, touch placement, swaps, bulk purchase, the Lab, file transfer, campaign controls, the universal finale and powering the universe from the first crank. Chromium checks automatic reload with an active save. Local WebKit checks offline startup by stopping the server.
+- The 39 engine tests cover refits, combinations, legacy powers, orders, malfunction timing, shop forecasts, automatic layout suggestions, all 12 blueprint previews, shaft ratios, flow and feedback, event payouts, research forks, helper ranks, spending controls, evolutions and refunds, placement, checkpoint migration, archives, all upper mechanics and the ending.
+- The Chromium and WebKit suites exercise release and build labels, trick previews, live trick activation, touch placement, 43-part refits, recipe previews, malfunction choices, a custom part refund, swaps, bulk purchase, the Lab, file transfer, campaign controls, the universal finale and powering the universe from the first crank. Chromium checks automatic reload with an active save. Local WebKit checks offline startup by stopping the server.
 - Workshop overflow checks covered ten viewport sizes from 320 × 568 to 1280 × 800. Visual checks included 568 × 320, 393 × 852 with simulated 59 px top and 34 px bottom insets, and 844 × 390 landscape. A full-load check used a 61-part Infinity Engine with all six helpers, advanced transmissions, a second deck and a wormhole.
 - A seven-second Chromium offline audio render of overlapping music, motor, impacts and event cues peaked at about 0.45 on a 0–1 scale, with silence at the end. Physical iPhone performance, status bar appearance and speaker balance still need hardware checks.

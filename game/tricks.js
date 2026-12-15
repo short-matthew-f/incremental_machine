@@ -1,3 +1,4 @@
+import {heads,headOf,drives} from './refit.js'
 import {specials as slots} from './catalog.js'
 import {evolution} from './drive.js'
 // Each slot is a physical part, even when the player builds out of order.
@@ -104,8 +105,9 @@ export function trick(id,ch,net){
   const slot=slots.indexOf(id),rank=slot<0?0:Math.floor(slot/12)
   const n=net.nodes[id]
   const world=evolution(n.kind)?.world
-  const [title,art,key,base]=rebuilt[world]?.[id]??common[id]??specials[ch][slot%12]
-  let v=base*(rank+1)
+  const custom=n.kit!=null
+  const [title,art,key,base]=custom?heads[headOf(n.kit)][3]:rebuilt[world]?.[id]??common[id]??specials[ch][slot%12]
+  let v=custom?base:base*(rank+1)
   let label,detail
   const money=()=>{v=round(v);label='+'+v+' turn'+(v===1?'':'s')+' of coins'}
   switch(key){
@@ -141,7 +143,7 @@ export function trick(id,ch,net){
     case 'mirror':label=v===1?'Double next turn':(v+1)+'× next turn pay';detail='Copies the full payout, including critical hits.';break
     case 'royal':label='Double pay for 2s';detail='Also calls a golden gear.';break
   }
-  return {id,title:ranks[rank]+title,art,key,v,label,detail,parent:n.parent}
+  return {id,title:(custom?drives[n.kit%10][0]+' ':ranks[rank])+title,art,key,v,label,detail,parent:n.parent}
 }
 
 // Use powered seconds, not frame counts. New parts get the opening solo.

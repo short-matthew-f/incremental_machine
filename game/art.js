@@ -1,3 +1,4 @@
+import {heads,headOf,colors} from './refit.js'
 import {evolution} from './drive.js'
 export const ink='#172f3c'
 export const palette=[
@@ -376,9 +377,21 @@ export function instrument(kind,color=gold,v=.5){
 
 // A removable transmission around the original part. The housings retain the
 // silhouette of the tool even when fitted with a second deck or a portal.
+// A drive is the enamel backing and a tool is the working mechanism.
+// The index marks are fixed, leaving the rotor free to follow its shaft.
+export function fitted(code){
+  const index=headOf(code),[,type,family]=heads[index],drive=code%10
+  const dye=['#39ddd3','#ffba31','#be98ff','#ff8175','#90da55','#7cbeff','#f1d5ff','#f08526','#8af5ff','#fa6dac'][drive]
+  const tool=type==='flywheel'?flywheel():device(type,0,1)
+  const frame=c(0,3,89,ink,4)+c(0,0,86,dye,5)+c(0,0,73,'#173e51',4)+
+    radial(4,j=>at(0,-80,j?bolt(0,0,4):stud(cream,5)))+
+    g(tool,'scale(.82)')
+  const badge=at(55,55,c(0,0,25,colors[family],4)+g(p(glyphs[['fast','star','bolt','gauge','drop','spark','rotate','fire','focus','resonance'][drive]]||glyphs.bolt,[0,1,2,5].includes(drive)?ink:'none',2.6),'scale(1.36) translate(-12 -12)'))
+  return frame+badge
+}
 export function dressed(type,ch,id,build={}){
   const f=build.mods?.[id]||0,upper=build.stack===id,gate=build.portal?.includes(id)
-  const inside=device(type,ch,id)
+  const inside=build.kits?.[id]!=null?fitted(build.kits[id]):device(type,ch,id)
   if(!f&&!upper&&!gate)return inside
   const fast=f%2===0,tint=fast?'#4df9e3':'#ff8156'
   // Four enamel corner plates leave open space around reinforced stock.

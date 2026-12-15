@@ -1,3 +1,4 @@
+import {heads,headOf} from './refit.js'
 // Each gearbox has a 16-tooth output shaft. Its input cog sets the ratio.
 // Slip clutches keep long trains within a playable range. Belts preserve direction.
 export const tooling={
@@ -10,7 +11,7 @@ export const roles=['Shaft','Speed','Weight','Press','Generator','Storage','Sign
 const groups=[
   ['crank','gear','belt','wheel','crown','bridge','valve','scope','glass','sail'],
   ['pinion','twin','fan','jet','magnet','gyroscope','iris','walker','special0'],
-  ['reducer','winder','spring','water','gravity','anchor','scale','moon','pendulum','well'],
+  ['flywheel','reducer','winder','spring','water','gravity','anchor','scale','moon','pendulum','well'],
   ['press','hammer','conveyor','hydraulic','drum','furnace','special1'],
   ['generator','coil','bellows','binary','beacon','galaxy','portal'],
   ['battery','cell','pipe','vault','lens','mirror','book','special2'],
@@ -48,10 +49,11 @@ export function discovered(points,ch){
 export function network(points,type,ch,build={}){
   const nodes={},grid=new Map()
   for(const p of points){
-    const kind=type(p),group=role(kind,p.chapter??ch)
+    const kit=build.kits?.[p.id]
+    const kind=kit==null?type(p):heads[headOf(kit)][1],group=role(kind,p.chapter??ch)
     const form=build.mods?.[p.id]||0,stack=build.stack===p.id
     const teeth=(kind==='pinion'?8:kind==='reducer'?32:16)*(form<2?1:form%2?2:.5)
-    nodes[p.id]={...p,kind,group,form,stack,edges:[],teeth}
+    nodes[p.id]={...p,kind,kit,group,form,stack,edges:[],teeth}
     grid.set(p.x+','+p.y,p.id)
   }
   let yieldBonus=0,charge=0,coast=0,pairs=0

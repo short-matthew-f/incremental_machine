@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./refit.css">
 <title>The Perfect Machine</title>
 </head>
 <body>
@@ -22,7 +23,7 @@
   <div class="tools"><button id="sound" class="square" aria-label="Toggle sound"></button><button id="settings" aria-label="Settings" class="square" data-icon="gear"></button></div>
 </div></header>
 <main>
-  <div id="sky"></div>
+  <div id="sky"></div><div id="railway" hidden></div>
   <section id="stage">
     <button id="blueprint" aria-label="Machine progress">
       <span id="chapter"></span>
@@ -30,6 +31,7 @@
       <span id="progress"></span>
     </button>
     <button id="peekTricks" hidden>✦ Tricks</button>
+    <button id="fault" hidden></button>
     <div id="trickCue" hidden></div>
     <div id="assembly"><svg id="machine" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg><div id="glow" hidden></div></div>
     <div id="dial" hidden><i></i><b></b></div>
@@ -58,6 +60,12 @@
   <div id="rows"></div>
   <div class="shop-foot"><button id="moreRows" hidden aria-label="Show more choices">More ↓</button><button id="next" class="big red"></button></div>
 </aside>
+<dialog id="engineering" aria-labelledby="engineeringTitle">
+  <div class="trickHead"><h2 id="engineeringTitle">Refit</h2><span>Free swaps</span><button class="square" id="shut" data-icon="close" aria-label="Cancel refit"></button></div>
+  <div id="engNav"></div>
+  <section id="engPane"></section>
+  <div id="engBase"></div>
+</dialog>
 <dialog id="trickBook" aria-labelledby="bookHeading">
   <div class="trickHead"><h2 id="bookHeading">Part tricks</h2><span id="trickNumber"></span><button id="leaveTricks" class="square" aria-label="Close tricks" data-icon="close"></button></div>
   <div class="trickNav">

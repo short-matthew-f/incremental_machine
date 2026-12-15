@@ -16,6 +16,22 @@ After the belt, pick the **Flywheel** for a faster machine right away. Choose th
 
 At seven parts, look for **Workshop → Upgrades → Starter** to unlock hands-free runs. Each upgrade shows what changes at the next rank. You can review a bundle before buying it. Use **Undo** immediately after a purchase for a full refund, including a whole bundle. This covers one purchase and expires on another change, entering the Lab or leaving the workshop.
 
+## Refit your machine
+
+At six parts, open **Workshop → Parts → Refit**. Tap a plan, review the changes and choose **Apply free**. Try two runs with the same upgrades. The workshop shows how often the build paid off, and Plans shows the last run’s income, peak RPM and links. Use **Previous build** to swap back. **Restore originals** removes all custom tools.
+
+| Plan | Try this | Bonus passed on at compression |
+| --- | --- | --- |
+| Brass Cyclone | Hold for two seconds. Release for three seconds of turbo speed and double turn pay. | +4% hand and motor speed |
+| Penny Volcano | Let the Starter drive the press. Every eighth turn pays five extra turns. | +6% turn pay |
+| Thunder Choir | Catch sparks. Every third catch chains the whole machine at 1.55×. | +9% spark pay |
+
+When trouble strikes, tap the warning or let the timer run out. Both outcomes help. A jammed press can pay immediately or triple the next four turns.
+
+- **Sockets** lets you combine 20 tools with 10 drives on 57 adjustable parts. The crank, first gear, first belt and crown stay fixed. Refits change the working shaft and trick while keeping the frame, its upgrades and your blueprint discoveries. Swapping is free. Adding a new part costs its normal price. The largest family of tools sets your plan and the power that carries through ascension.
+- **Combos** lets you preview and fit 12 recipes. Fit a Hammer beside a Bell to make every spark guarantee two critical turns. Use Inspect & move to change neighbors yourself. Only parts sharing an edge count.
+- **Orders** unlocks four permanent drives. For example, finish the summit railway to unlock Wild. Turns, sparks and bonus payouts lay track. Each small machine has a new railway. All orders are optional.
+
 ## Part tricks
 
 Each of the 60 parts you can add to a small machine has an automatic trick. The newest part goes first after about a second of turning. Other parts take turns every four powered seconds. You can keep cranking or let the motor handle them.
@@ -92,6 +108,7 @@ Open http://127.0.0.1:4173. Rebuild after editing the files in `game/`. The outp
 ```sh
 npm test
 npm run timeline
+node tests/refit.js
 npx playwright install --with-deps chromium webkit
 npm run test:browser
 ```

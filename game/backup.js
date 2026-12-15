@@ -1,3 +1,4 @@
+import {canFit,heads,drives} from './refit.js'
 import {entries,studies,forms} from './invention.js'
 import {count,tunes,fresh,finish,available,restoreSystems} from './engine.js'
 import {patterns} from './drive.js'
@@ -44,7 +45,14 @@ function build(b){
   const portal=b.portal??[],stack=b.stack??null
   check(Array.isArray(portal)&&(!portal.length||portal.length===2&&portal[0]!==portal[1]&&portal.every(i=>parts.includes(i))))
   check(stack===null||parts.includes(stack))
-  return {parts,levels,layout,mods,portal,stack,design:index(b.design,patterns.length),angle:num(b.angle)}
+  const kits={}
+  for(const id of parts)if(b.kits?.[id]!=null){
+    check(canFit(id))
+    kits[id]=index(b.kits[id],heads.length*drives.length)
+  }
+  const route=num(b.route??0)
+  check(route<=100)
+  return {kits,route,parts,levels,layout,mods,portal,stack,design:index(b.design,patterns.length),angle:num(b.angle)}
 }
 function system(data,kind,n){
   const out=emptySystem()
@@ -81,6 +89,9 @@ export function restoreFile(text){
   check((out.cores.length===6)===['ascend','universal','complete'].includes(out.phase))
   for(const k of ['coins','total','rounds','turns'])out[k]=num(s[k])
   for(const k of ['sound','music','reduced','manual'])out[k]=!!s[k]
+  out.patents=[...new Set((s.patents??[]).map(i=>index(i,4)))]
+  if(s.spare)out.spare=build({...s,kits:s.spare}).kits
+  out.momentum=Math.min(1e6,num(s.momentum??0))
   out.patterns=[...new Set([0,...s.patterns.map(i=>index(i,patterns.length))])]
   check(out.patterns.includes(out.design))
   out.big=system(s.big,Math.min(n,2),out.cores.length)

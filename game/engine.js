@@ -1,3 +1,4 @@
+import {customName,profile,powerOn,driveStep,onTurn,onCatch,completeOrders} from './refit.js'
 import {advanceTricks} from './tricks.js'
 import {plumbing,emptyFlow,pump,chooseEvent,trigger,circuit} from './flow.js'
 import {notebook,fittingsState,knowledge,installedPart,record,rewards,depth} from './invention.js'
@@ -72,12 +73,14 @@ export const condition = s => cycle(s) ? (chapter(s)+cycle(s)-1)%conditions.leng
 export const fitting=id=>specials.indexOf(id)%12
 export const partType = (id,ch=0,world=0) => model(id,world)??tooling[id]?.[1] ?? (fitting(id)>=4 ? fittings[ch][fitting(id)-4][1] : fitting(id)>=0?'special'+fitting(id):devices[id])
 export function partName(s,id){
+  if(s.kits?.[id]!=null)return customName(s.kits[id])
   const n=fitting(id), ch=chapter(s)
   if(n<0)return evolution(model(id,Math.min(2,s.universe?.length??0)))?.name??tooling[id]?.[0]??baseParts[id]
   const name=n<4?plans[ch][n+2]:fittings[ch][n-4][0]
   return name+['',' II',' III'][Math.floor(specials.indexOf(id)/12)]
 }
 export function restoreSystems(s){
+  s.kits??={};s.patents??=[];s.route??=0;s.momentum??=0
   s.big??=emptySystem()
   s.cosmos??=emptySystem()
   s.patterns??=[0]
@@ -108,11 +111,11 @@ export function finishUniverse(s){
   return true
 }
 export function fresh(cores=[]) {
-  return {cores,lab:notebook(),...fittingsState(),music:true, patterns:[0],design:0, big:emptySystem(), cosmos:emptySystem(), layout:null, manual:false, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
+  return {kits:{},spare:null,patents:[],route:0,momentum:0,report:null,cores,lab:notebook(),...fittingsState(),music:true, patterns:[0],design:0, big:emptySystem(), cosmos:emptySystem(), layout:null, manual:false, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
 }
 function resetSmall(s,cores){
   const {lab,sound,music,patterns,design,reduced,rounds,total,turns,universe,manual,big,cosmos}=s
-  Object.assign(s,fresh(cores),{lab,sound,music,patterns,design,reduced,rounds,total,turns,universe,manual,big,cosmos,last:null})
+  Object.assign(s,fresh(cores),{patents:s.patents,lab,sound,music,patterns,design,reduced,rounds,total,turns,universe,manual,big,cosmos,last:null})
 }
 export function discover(s){
   const found=discovered(layoutOf(s),chapter(s)).filter(i=>!s.patterns.includes(i))
@@ -120,7 +123,7 @@ export function discover(s){
   return found
 }
 export function snapshot(s){
-  return {mods:{...s.mods},stack:s.stack,portal:[...s.portal],parts:[...s.parts],layout:layoutOf(s).map(p=>({...p})),levels:[...s.levels],design:s.design,angle:s.angle}
+  return {kits:{...s.kits},route:s.route||0,mods:{...s.mods},stack:s.stack,portal:[...s.portal],parts:[...s.parts],layout:layoutOf(s).map(p=>({...p})),levels:[...s.levels],design:s.design,angle:s.angle}
 }
 export function nextBuild(s, choice) {
   if (s.phase!=='shop' || s.parts.length !== count || !relics[choice]) return false
@@ -209,22 +212,23 @@ export function stats(s) {
   const extra=i=>s.parts.filter(id=>fitting(id)===i).length
   const multi=(1+(s.big?.built.length||0)*.025)*(1+(s.cosmos?.built.length||0)*.04)
   const net=network(layoutOf(s),p=>partType(p.id,ch,Math.min(2,cycle(s))),ch,s)
+  const rig=profile(s,net)
   const design=s.patterns?.includes(s.design)&&patterns[s.design]?s.design:0
   const ranks=knowledge(s),crew=s.lab.crew
   const masters=Array.from({length:8},(_,i)=>s.lab.known.includes(i*27+24))
   const pipe=plumbing(net,ch,ranks)
   const work=Object.values(s.mods).reduce((v,i)=>v+depth(i),0)
   const strength=(1+.01*work)*(1+.015*ranks[3]+.02*crew[4]+.04*crew[2]+.02*ranks[19]*Number(crew[2]>0))
-  const speed=(1+.01*ranks[0]+.02*crew[0])*(1.3**t[21])*(1.2**t[11])*(1+units(0)*.08)
+  const speed=rig.speed*(1+.01*ranks[0]+.02*crew[0])*(1.3**t[21])*(1.2**t[11])*(1+units(0)*.08)
   return {
     displaySpeed:Math.min(s.reduced?1:2.5,4/Math.max(...Object.values(net.nodes).map(n=>Math.abs(n.ratio)))),
-    pipe,ranks,net,design,masters,assist:masters[0]||ranks[10]||t[5]||cores(0)||powers(0)||design===3,
+    rig,pipe,ranks,net,design,masters,assist:rig.motor||masters[0]||ranks[10]||t[5]||cores(0)||powers(0)||design===3,
     rescues:cycle(s)+crew[3]+(masters[6]?2:0),charge:net.charge*(1+.03*ranks[9])*(design===5?2:1),burstTime:2+.15*ranks[7]+(design===5?1:0),
-    duration:(12+.3*ranks[15]+(design===6?8:0) + 2*t[1]+5*cores(2)+8*powers(2)+units(2)+1.5*t[16])*(rule===1 ? .8 : 1),
-    power:strength*multi*(1+net.yieldBonus*(1+.04*ranks[5]))*(design===2?1.25:1)*base(s)*escalation(n)*(1+.35*t[2])*(1.18**t[7])*(1+.5*t[13])*(1+.15*units(1))*1.5**cores(1)*2**powers(1)*1.35**t[15]*2**t[22],
-    manual:(1+.02*ranks[1])*(design===1?1.35:1)*(1+.22*t[0]+.05*extra(4))*speed*(rule===0 ? .65 : 1), auto:(Number(masters[0])+ranks[10]/30+(design===3?.6:0)+.05*extra(6)+.25*t[5]+.7*cores(0)+powers(0))*speed*(1+.2*t[14]),
-    coast:(.25*crew[0]+.08*ranks[2]+net.coast+(design===1?1:0)+.25+.45*t[3]+.3*extra(11))*(rule===4 ? .5 : 1), links:Math.min(n,2+ranks[21]+net.pairs+(design===4?3:0)+t[4]+2*cores(2)+units(3)+2*t[17]),
-    window:.1*ranks[13]+(rule===2?1.65:3.2)+.35*extra(8), spark:(1+.05*ranks[12])*(design===4?2:1)*(1+.4*t[6]+.12*extra(7))*1.5**t[20]*2**powers(2), critValue:2+t[19]+Number(masters[1]), crit:.01*ranks[4]+(design===2?.06:0)+.12*t[8]+.04*extra(5), interval:5*.98**ranks[20]*.91**t[9], boost:(1+.08*ranks[16]+.6*t[10]+.25*extra(9))*(rule===5 ? .5 : 1), turbo:1.65+.1*t[18],rule, echo:.01*ranks[18]+.25*t[12]+.05*extra(10), ch
+    duration:(12+rig.time+.3*ranks[15]+(design===6?8:0) + 2*t[1]+5*cores(2)+8*powers(2)+units(2)+1.5*t[16])*(rule===1 ? .8 : 1),
+    power:rig.pay*strength*multi*(1+net.yieldBonus*(1+.04*ranks[5]))*(design===2?1.25:1)*base(s)*escalation(n)*(1+.35*t[2])*(1.18**t[7])*(1+.5*t[13])*(1+.15*units(1))*1.5**cores(1)*2**powers(1)*1.35**t[15]*2**t[22],
+    manual:(1+.02*ranks[1])*(design===1?1.35:1)*(1+.22*t[0]+.05*extra(4))*speed*(rule===0 ? .65 : 1), auto:(rig.motor+Number(masters[0])+ranks[10]/30+(design===3?.6:0)+.05*extra(6)+.25*t[5]+.7*cores(0)+powers(0))*speed*(1+.2*t[14]),
+    coast:(.25*crew[0]+.08*ranks[2]+net.coast+(design===1?1:0)+.25+.45*t[3]+.3*extra(11))*(rule===4 ? .5 : 1), links:Math.min(n,2+rig.reach+ranks[21]+net.pairs+(design===4?3:0)+t[4]+2*cores(2)+units(3)+2*t[17]),
+    window:.1*ranks[13]+(rule===2?1.65:3.2)+.35*extra(8), spark:rig.sparks*(1+.05*ranks[12])*(design===4?2:1)*(1+.4*t[6]+.12*extra(7))*1.5**t[20]*2**powers(2), critValue:2+t[19]+Number(masters[1]), crit:rig.crit+.01*ranks[4]+(design===2?.06:0)+.12*t[8]+.04*extra(5), interval:(rig.mode===2?4:5)*.98**ranks[20]*.91**t[9], boost:(1+.08*ranks[16]+.6*t[10]+.25*extra(9))*(rule===5 ? .5 : 1), turbo:1.65+rig.turbo+.1*t[18],rule, echo:rig.echo+.01*ranks[18]+.25*t[12]+.05*extra(10), ch
   }
 }
 export function start(s) {
@@ -234,6 +238,7 @@ export function start(s) {
   if(a.pipe.boilers.length>=5)record(s,20)
   s.run={bookAtStart,flow:emptyFlow(),links:0,event:0,assisted:0,rescues:0,charge:a.design===6||a.masters[3]?1:0,burst:0,bursts:0,left:a.duration,earned:0, turns:0, speed:0, boost:0, spark:null, next:2.5, hits:0, best:0, combo:0, time:0}
   if(a.masters[2])s.run.flow.meters[3]=1
+  powerOn(s,s.run,a)
   s.phase='running'
 }
 function pay(s,amount) {
@@ -280,10 +285,12 @@ export function hit(s,a,random=Math.random) {
   if(a.masters[5]&&r.hits<=3)r.left=Math.min(a.duration,r.left+1)
   if(a.ch===4 && r.hits<=6) r.left=Math.min(a.duration,r.left+1)
   if(a.design===11&&r.hits<=5)r.left=Math.min(a.duration,r.left+2)
-  const chain=circuit(a,previous,event)
+  const full=r.rig?.mode===2&&r.hits%3===0
+  const chain=circuit(a,previous,full?1:event)
+  if(r.rig)r.rig.full=full
   r.links=(r.links||0)+chain.wave.length
   if(a.charge)r.charge=Math.min(1,(r.charge||0)+.055*chain.cells)
-  const amount=factor*(1+(r.tricks?.echo||0))*a.power*(chain.wave.length+.25*chain.presses)*a.spark*(1+Math.floor(a.echo)+(random()<a.echo%1?1:0))*(1+.2*(r.combo-1))
+  const amount=onCatch(r,a)*(full?1.55:1)*factor/a.rig.pay*(1+(r.tricks?.echo||0))*a.power*(chain.wave.length+.25*chain.presses)*a.spark*(1+Math.floor(a.echo)+(random()<a.echo%1?1:0))*(1+.2*(r.combo-1))
   if(r.tricks)r.tricks.echo=0
   pay(s,amount)
   return amount
@@ -300,7 +307,8 @@ export function step(s,a,dt,input,random=Math.random) {
   if(!dt)return 0
   if(r.surge&&(r.surge.left-=dt)<=0)r.surge=null
   const racing=r.surge?.event===4
-  const target=(1+(trick?.speed||0))*((a.rule===3 && r.time<3?0:a.auto+a.manual*(r.assisted+r.flow.drive)) + a.manual*input)*(r.boost>0?a.turbo:1)*(r.burst>0?1.55:1)*(racing?1.25:1)
+  const sprint=driveStep(s,r,a,dt,input)
+  const target=sprint*(1+(trick?.speed||0))*((a.rule===3 && r.time<3?0:a.auto+a.manual*(r.assisted+r.flow.drive)) + a.manual*(sprint>1?Math.max(1,input):input))*(r.boost>0?a.turbo:1)*(r.burst>0?1.55:1)*(racing?1.25:1)
   r.speed+=(target-r.speed)*(1-Math.exp(-dt/(target>r.speed ? .18+a.pipe.load : a.coast+a.pipe.load)))
   r.time+=dt
   r.boost=Math.max(0,r.boost-dt)
@@ -327,10 +335,13 @@ export function step(s,a,dt,input,random=Math.random) {
     if(r.charge>=1){
       r.charge=0;r.burst=a.burstTime;r.bursts=(r.bursts||0)+1
       if(a.design===12)gain+=a.power*80
+      if(r.rig&&r.bursts<=5&&a.rig.combos.includes(3))r.left=Math.min(a.duration,r.left+.6)
     }
   }
   for(let i=old+1;i<=Math.floor(r.turns);i++){
-    let value=a.power*(random()<a.crit||t?.crit>0?a.critValue:1)
+    const critical=random()<a.crit||t?.crit>0||r.rig?.forced>0
+    let value=a.power*(critical?a.critValue:1)
+    if(r.rig?.forced>0)r.rig.forced--
     if(t?.crit>0)t.crit--
     switch(a.ch){
       case 0: if(i%8===0) value*=2; break
@@ -341,6 +352,7 @@ export function step(s,a,dt,input,random=Math.random) {
     }
     if(a.design===7&&i%4===0)value*=2
     if(a.design===8&&r.burst)value*=3
+    value=onTurn(r,a,i,critical,value)
     if(t?.mirror){value*=1+t.mirror;t.mirror=0}
     if(t?.left>0)value*=1+t.pay
     gain+=value*r.flow.multi*(r.surge?.power||1)
@@ -359,8 +371,9 @@ export function step(s,a,dt,input,random=Math.random) {
       if(r.spark===null) {
         light(s,a,random)
       } else {
-        if(a.design===9||(r.rescues||0)<a.rescues||t?.saves>0){
+        if(a.design===9||(r.rescues||0)<a.rescues||t?.saves>0||r.rig?.saves>0){
           if(t?.saves>0&&r.rescues>=a.rescues&&a.design!==9){t.saves--;t.caught=(t.caught||0)+1}
+          else if(r.rig?.saves>0&&r.rescues>=a.rescues&&a.design!==9){r.rig.saves--;r.rig.saved=true}
           r.rescues=(r.rescues||0)+1
           gain+=hit(s,a,random)
         }
@@ -368,12 +381,17 @@ export function step(s,a,dt,input,random=Math.random) {
       }
     }
   }
+  if(r.rig){
+    r.rig.peak=Math.max(r.rig.peak,r.speed)
+    r.rig.work=Math.min(25,(r.turns+5*r.hits+r.rig.extra/a.power*.2)*.16)
+  }
   r.left=r.left-dt*drain<1e-9?0:r.left-dt*drain
   return gain
 }
 export function finish(s) {
   if(!s.run) return
   rewards(s)
+  completeOrders(s,s.run)
   s.last={meters:[...s.run.flow.meters],links:s.run.links||0,earned:s.run.earned,turns:Math.floor(s.run.turns),hits:s.run.hits}
   s.rounds++
   s.run=null

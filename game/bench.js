@@ -1,3 +1,4 @@
+import {secrets} from './refit.js'
 import {openTricks} from './showcase.js'
 import { layoutOf, pixels, pitchX, pitchY, relocate, sockets } from './layout.js'
 import {turnChange,driven,neighbors,explain,layoutChange,activeBonuses,suggestSpot,suggestSwap,arrangeRecipe,purpose} from './guide.js'
@@ -128,6 +129,10 @@ export function openBench(s,mode,id,onDone,target=null){
         forecast.textContent=base.power!==after.power?coins:history.length?'Same coins per turn':'Choose a spot to see your payout'
         const extras=changes.split(' · ').filter(x=>!x.endsWith('coins')).join(' · ')
         if(extras)forecast.textContent+=' · '+extras
+        const gains=after.rig.combos.filter(i=>!base.rig.combos.includes(i))
+        const lost=base.rig.combos.filter(i=>!after.rig.combos.includes(i))
+        if(gains.length)forecast.textContent+=' · +'+gains.map(i=>secrets[i][2]).join(', ')
+        if(lost.length)forecast.textContent+=' · Lose '+lost.map(i=>secrets[i][2]).join(', ')
       }
     }
     if(free&&!focus){
@@ -171,7 +176,7 @@ export function openBench(s,mode,id,onDone,target=null){
     const branch=focus?driven(net,focus.id):new Set()
     const partners=focus?neighbors(net,focus.id):[]
     let body=grid+'<rect id="paper" fill="url(#squares)"/>'
-    for(const p of items.slice(1))body+='<g data-ratio="'+net.nodes[p.id].ratio+'">'+link(p.x,p.y,p.parent.x,p.parent.y,type(p)==='belt')+'</g>'
+    for(const p of items.slice(1))body+='<g data-ratio="'+net.nodes[p.id].ratio+'">'+link(p.x,p.y,p.parent.x,p.parent.y,net.nodes[p.id].kind==='belt')+'</g>'
     for(const [a,b] of net.joins){
       const u=net.nodes[a],v=net.nodes[b]
       body+='<path stroke="#82ffd8" stroke-dasharray="10 6" stroke-width="14" d="M'+u.x*pitchX+' '+u.y*pitchY+'L'+v.x*pitchX+' '+v.y*pitchY+'"/>'
@@ -270,7 +275,7 @@ export function openBench(s,mode,id,onDone,target=null){
       if(!pointer.pan&&(selected||pointer.fromTray||install)){
         const part=selected??(free?{id:1,...chosen()}:{id})
         const ghost=$('ghost')
-        ghost.innerHTML=svg('-100 -100 200 200',device(type(part),part.chapter??ch,free?1:part.id))
+        ghost.innerHTML=svg('-100 -100 200 200',dressed(type(part),part.chapter??ch,free?1:part.id,free?{}:s))
         ghost.style.width=Math.max(50,Math.min(116,scale*pitchX))+'px'
         ghost.hidden=false
       }

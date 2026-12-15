@@ -1,3 +1,4 @@
+import {heads,headOf,colors} from './refit.js'
 import {layoutOf,pixels} from './layout.js'
 import { chapter,partType,fmt } from './engine.js'
 import {mapMachine} from './assembly.js'
@@ -24,7 +25,7 @@ export function mechanism(layout,ch,installed,world=0,build={}){
     }
   }
   for(const p of items.slice(1)){
-    body+='<g data-ratio="'+net.nodes[p.id].ratio+'">'+link(p.x,p.y,p.parent.x,p.parent.y,type(p)==='belt')+'</g>'
+    body+='<g data-ratio="'+net.nodes[p.id].ratio+'">'+link(p.x,p.y,p.parent.x,p.parent.y,net.nodes[p.id].kind==='belt')+'</g>'
   }
   for(const p of items.slice(1)){
     const n=net.nodes[p.id],idx=n.hot?3:n.local?7:[1,0,2,2,4,5,6][n.group]
@@ -33,6 +34,16 @@ export function mechanism(layout,ch,installed,world=0,build={}){
   if(build.portal?.length){
     const [p,q]=build.portal.map(i=>items.find(n=>n.id===i))
     body+='<path d="M'+p.x+' '+p.y+'Q'+q.x+' '+p.y+' '+q.x+' '+q.y+'" stroke="#c989ff" stroke-width="15" fill="none" stroke-dasharray="10 6" data-belt=""/>'
+  }
+  const fitted=items.filter(p=>net.nodes[p.id].kit!=null)
+  for(const p of fitted){
+    const color=colors[heads[headOf(net.nodes[p.id].kit)][2]]
+    body+='<circle cx="'+p.x+'" cy="'+p.y+'" r="95" class="socketHalo" fill="none" stroke="'+color+'" stroke-width="7"/>'
+    for(const q of fitted){
+      if(p.id>=q.id||Math.abs(p.x-q.x)+Math.abs(p.y-q.y)>187)continue
+      const d='M'+p.x+' '+p.y+'L'+q.x+' '+q.y
+      body+='<path d="'+d+'" stroke="#172e42" stroke-width="36"/><path d="'+d+'" stroke="'+color+'" stroke-width="23"/><path d="'+d+'" stroke="#fff5b4" stroke-width="9" stroke-dasharray="8 8" data-belt=""/>'
+    }
   }
   for(const p of [...items].reverse()){
     body+='<g transform="translate('+p.x+' '+p.y+')" data-axle="'+p.id+'" data-local="'+!!net.nodes[p.id].local+'" data-ratio="'+net.nodes[p.id].ratio+'"><g class="'+(p.id===installed?'snap':'')+'">'+'<g data-tool="">'+dressed(type(p),ch,p.id,build)+'</g>'+'</g></g>'
