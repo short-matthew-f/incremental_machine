@@ -40,7 +40,6 @@ export function layoutOf(s){
   return points
 }
 export function addPart(s,id,spot){
-  if(spot===undefined&&!s.layout)return true
   const points=layoutOf(s)
   const next=spot===undefined ? automatic(points,id,s.cores.length)
     : sockets(points,id).find(p=>p.x===spot?.x && p.y===spot?.y)

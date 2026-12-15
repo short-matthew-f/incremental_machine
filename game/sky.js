@@ -39,3 +39,22 @@ export function landscape() {
     </svg>
     <svg class="pipes left" viewBox="0 180 230 240">${pipes}</svg><svg class="pipes right" viewBox="0 180 230 240">${pipes}</svg>`
 }
+
+// Distant silhouettes stay out of the central play field.
+export function scenery(ch){
+  if(!ch)return ''
+  const stars=repeat(31,i=>{
+    const x=12+i*139%966,y=18+i*i*31%434
+    return '<path transform="translate('+x+' '+y+') scale('+(i%3*.35+.4)+')" d="M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z" fill="#fff9cd"/>'
+  })
+  const rim=(n,r)=>repeat(n,i=>'<path transform="rotate('+(i*360/n)+')" d="M0 -'+r+'v'+(i%5?6:14)+'"/>')
+  const props=[
+    '',
+    '<g transform="translate(145 156) rotate(-9)" stroke="#965c51" fill="#eeac68" stroke-width="4"><path d="M-61 -12L-103 -32V33L-44 12M-41 27L-28 58H26L42 27" fill="#9f7873"/><ellipse rx="85" ry="43"/><ellipse rx="85" ry="22" fill="#ffe6ac"/><path d="M-57 -30V31M-25 -41V40M10 -41V41M48 -35V35" fill="none"/><rect x="-35" y="50" width="68" height="16" rx="6"/></g>',
+    '<g transform="translate(905 184)" fill="none" stroke="#546998" stroke-width="6"><path d="M-53 163L0 0L53 163M-43 128H41L-28 86H28L-14 43H14L-8 18"/><path d="M-26 53Q-74 8 -26 -33M-49 70Q-122 9 -49 -49M26 53Q74 8 26 -33M49 70Q122 9 49 -49"/><circle r="14" fill="#fcf0af"/></g>',
+    '<g transform="translate(119 136) rotate(-25)"><circle r="71" fill="#eda581"/><path d="M-56 -35Q0 -5 65 -24M-67 -15Q0 9 68 -4M-57 33Q0 50 58 34" stroke="#ffdb88" stroke-width="10" fill="none"/><ellipse rx="120" ry="17" fill="none" stroke="#fff2c4" stroke-width="12"/></g>',
+    '<g transform="translate(898 157)" stroke="#608a85" stroke-width="4"><circle r="96" fill="#fff3ce"/>'+rim(60,90)+'<path d="M-48 -21L0 0V-73" fill="none" stroke-width="8"/><circle r="9" fill="#f8aa54"/></g>',
+    '<g transform="translate(129 127) rotate(30)" stroke="#c2acfb" fill="none" stroke-width="4"><circle r="63" fill="#4e498b"/><circle r="72" stroke="#fff4bc"/><ellipse rx="122" ry="14"/><path d="M-158 -5H145" stroke="#fff0cb" stroke-width="6"/></g>'
+  ]
+  return '<svg class="scenery" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMin meet">'+(ch>1?stars:'')+props[ch]+'</svg>'
+}

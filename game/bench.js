@@ -1,4 +1,5 @@
 import { layoutOf, pixels, pitchX, pitchY, relocate, sockets } from './layout.js'
+import { network,roles,tooling,inherited,model,patterns,discovered } from './drive.js'
 import { fittings } from './catalog.js'
 import { systems } from './systems.js'
 import { chapter, count, plans, partName, partType, buy, price, fmt } from './engine.js'
@@ -21,6 +22,8 @@ plans.forEach(([name,,...main],i)=>addKits(name,[
   ...fittings[i].map(([label,type])=>[type,label,i])
 ]))
 systems.forEach(sys=>addKits(sys.title,sys.parts.map(([label,,type])=>[type,label,0])))
+addKits('Workshop',Object.values(tooling).map(([title,type])=>[type,title]))
+inherited.forEach((list,i)=>addKits(['','Observatory tools','Clock tools'][i],list.map(([id,name])=>[model(id,i),name])))
 const freeKey='perfect-machine.bench.1'
 const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y
 const at=(x,y,markup,attrs='')=>'<g transform="translate('+x+' '+y+')" '+attrs+'>'+markup+'</g>'
@@ -30,7 +33,7 @@ const port='<circle class="rim" r="63"/><path class="plus" d="M-26 -6H-6V-26H6V-
 const hitbox='<rect x="-92" y="-92" width="184" height="184" fill="transparent"/>'
 
 // All edits stay in a working copy until confirmed. Free build has its own storage.
-export function openBench(s,mode,id,onDone){
+export function openBench(s,mode,id,onDone,target=null){
   if(bench.open)return
   const free=mode==='free', install=mode==='install'
   const ch=free?0:chapter(s)
@@ -46,8 +49,9 @@ export function openBench(s,mode,id,onDone){
       if(saved?.[0]?.type==='crank'&&saved.every(p=>p.type))parts=saved
     }catch{}
   }
-  const type=p=>free?p.type:partType(p.id,ch)
+  const type=p=>free?p.type:partType(p.id,ch,s.universe.length)
   const label=p=>free?kits[p.page||0]?.parts.find(([kind])=>kind===p.type)?.[1]:partName(s,p.id)
+  const previous=network(parts,type,ch)
   const chosen=()=>({type:kit[choice][0],chapter:kit[choice][2]||0,page:+$('kitPage').value})
   const occupied=spot=>parts.find(p=>same(p,spot))
   const tick=()=>{enable();sound('buy',s.sound)}
@@ -91,16 +95,35 @@ export function openBench(s,mode,id,onDone){
     open=sockets(parts,nextId)
     if(selected) open=open.filter(p=>relocate(parts,selected.id,p))
     else if(!install&&(!free||parts.length>=count))open=[]
-    const items=pixels(pending?[...parts,pending]:parts)
+    const layout=pending?[...parts,pending]:parts
+    const net=network(layout,type,ch)
+    const items=pixels(layout)
+    const delta=(val,n)=>val+(n===0?'':n>0?' ↑':' ↓')
+    const forecast=[['yieldBonus','+'+Math.round(net.yieldBonus*100)+'% yield'],['charge',+net.charge.toFixed(2)+' charge'],['pairs','+'+net.pairs+' links'],['coast','+'+net.coast.toFixed(2)+'s coast']]
+    $('forecast').textContent=forecast.map(([key,val])=>delta(val,net[key]-previous[key])).join(' · ')
+    const focus=net.nodes[(selected??pending)?.id??added]
+    if(focus)$('instruction').textContent=label(focus)+' · '+roles[focus.group]+' · ×'+Math.abs(focus.ratio)+' speed · ×'+focus.torque+' torque'
+    const found=free?[]:discovered(layout,ch).filter(i=>!s.patterns.includes(i))
+    if(found.length)$('instruction').textContent='Save to discover '+found.map(i=>patterns[i][0]).join(' + ')
+    else if(!focus&&!free&&!install&&target){
+      const [center,...ends]=patterns[target][2]
+      $('instruction').textContent='Place '+ends.map(i=>partName(s,i)).join(' + ')+' beside '+partName(s,center)
+    }
     let body=grid+'<rect id="paper" fill="url(#squares)"/>'
-    for(const p of items.slice(1))body+=link(p.x,p.y,p.parent.x,p.parent.y,type(p)==='belt')
+    for(const p of items.slice(1))body+='<g data-ratio="'+net.nodes[p.id].ratio+'">'+link(p.x,p.y,p.parent.x,p.parent.y,type(p)==='belt')+'</g>'
+    for(const [a,b] of net.joins){
+      const u=net.nodes[a],v=net.nodes[b]
+      body+='<path stroke="#82ffd8" stroke-dasharray="10 6" stroke-width="14" d="M'+u.x*pitchX+' '+u.y*pitchY+'L'+v.x*pitchX+' '+v.y*pitchY+'"/>'
+    }
     for(const p of [...items].reverse()){
       const cell=parts.find(item=>item.id===p.id)??pending
       const cls=cell===selected?'chosen':cell===pending?'pending':''
       let art=device(type(p),p.chapter??ch,free&&p.id?1:p.id).replace(/id="(arm|knob)"/g,'')
       if(p.id===added)art='<g class="snap">'+art+'</g>'
       const name=p.id?label(cell):'Crank'
-      const attrs='data-cell="'+cell.x+','+cell.y+'" class="'+cls+'" aria-label="'+name+'"'+(p.id&&!install?' tabindex="0" role="button"':'')
+      const mark=!free&&patterns[target]?.[2].includes(p.id)
+      if(mark)art='<circle r="88" stroke="#ffdf68" stroke-width="11" fill="#ffdf6833"/>'+art
+      const attrs='data-ratio="'+net.nodes[p.id].ratio+'" data-cell="'+cell.x+','+cell.y+'" class="'+cls+'" aria-label="'+name+'"'+(p.id&&!install?' tabindex="0" role="button"':'')
       body+=at(p.x,p.y,(cls?rim:'')+art+hitbox,attrs)
     }
     for(const cell of open){

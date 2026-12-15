@@ -29,6 +29,7 @@
       <span id="progress"></span>
     </button>
     <div id="assembly"><svg id="machine" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg><div id="glow" hidden></div></div>
+    <div id="battery" hidden><i></i><b></b></div>
     <div id="hint"></div>
     <div id="particles"></div>
   </section>
@@ -42,9 +43,9 @@
   </div>
 </footer>
 <aside hidden id="workshop" aria-label="Workshop">
-  <div class="shop-head"><h2>Workshop</h2><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
+  <div class="shop-head"><h2>Workshop</h2><button id="expand" aria-label="Expand workshop" aria-expanded="false">⌃</button><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
   <div id="result"></div>
-  <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button><button id="runsTab">Practice</button></div>
+  <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button><button id="designs">Designs</button><button id="runsTab">Practice</button></div>
   <div id="placement">
     <button id="mode" aria-pressed="false"><span></span>Place by hand</button>
     <button id="arrange">Rearrange</button>
@@ -69,12 +70,27 @@
   </div>
   <div id="ghost" hidden></div>
   <div class="benchFoot">
+    <div id="forecast"></div>
     <div id="instruction" role="status"></div>
     <div id="tray"></div>
     <div id="actions">
       <button class="big yellow" id="cancel">Cancel</button>
       <button class="big red" id="confirm"></button>
     </div>
+  </div>
+</dialog>
+<dialog id="explorer" aria-labelledby="exploreTitle">
+  <div class="benchHead">
+    <button class="square" id="leaveExplore" data-icon="close" aria-label="Close cutaway"></button>
+    <div><small id="exploreSub"></small><h2 id="exploreTitle"></h2></div>
+    <button class="square" id="explorePlay" aria-label="Toggle animation"></button>
+  </div>
+  <div id="exploreTools"><button id="upLevel"></button><span></span><button id="zoomOut" aria-label="Zoom out">−</button><button id="recenter" data-icon="focus" aria-label="Fit view"></button><button id="zoomIn" aria-label="Zoom in">+</button></div>
+  <svg id="cutaway" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg>
+  <div id="exploreFoot">
+    <div id="exploreInfo"></div>
+    <div id="exploreList"></div>
+    <div id="exploreHint"></div>
   </div>
 </dialog>
 <dialog id="forge" aria-labelledby="forgeTitle">

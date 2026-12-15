@@ -8,7 +8,8 @@
     "test": "node --test tests/game.test.js",
     "test:browser": "node tests/browser.js",
     "prestart": "npm run build",
-    "pretest:browser": "npm run build"
+    "pretest:browser": "npm run build",
+    "timeline": "node tests/timeline.js"
   },
   "devDependencies": {
     "@fontsource-variable/nunito": "^5.3.1",

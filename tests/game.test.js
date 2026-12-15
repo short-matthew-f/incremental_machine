@@ -203,3 +203,139 @@ test('steam rewards timing and an electrical relay chains three taps',()=>{
   for(let i=0;i<3;i++)assert(hit(s,electric)>0)
   assert.equal(s.run.spark,null)
 })
+
+import {discovered,cascade,network,patterns} from '../game/drive.js'
+import {backup,restoreFile} from '../game/backup.js'
+import {tunes,affordableRanks} from '../game/engine.js'
+
+test('ratios, flywheel coast, press torque and generator current follow real shafts',()=>{
+  const layout=[0,1,2,3,4,5].map((id,x)=>({id,x,y:0,parent:x?x-1:undefined}))
+  const net=type=>network(layout,p=>['crank','gear','belt',type,'press','generator'][p.id],0)
+  const fast=net('pinion'),slow=net('reducer')
+  assert.equal(fast.nodes[1].ratio,-1)
+  assert.equal(fast.nodes[2].ratio,-1)
+  assert.equal(fast.nodes[3].ratio,2)
+  assert.equal(slow.nodes[3].torque,2)
+  assert(slow.yieldBonus>fast.yieldBonus)
+  assert(slow.charge<fast.charge)
+  assert(slow.coast>fast.coast)
+  assert.deepEqual(cascade(fast,5,4).wave.map(n=>n.id),[5,4,3,2])
+  const s=fresh()
+  s.parts=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,42]
+  start(s)
+  const a=stats(s)
+  assert(a.charge>0)
+  while(s.run.left)step(s,a,.05,1.85)
+  assert(s.run.bursts>0)
+})
+test('all master designs require a matching theme and edge adjacency',()=>{
+  for(let i=1;i<patterns.length;i++){
+    const layout=patterns[i][2].map((id,j)=>({id,x:[0,1,0,-1][j],y:j===2?1:0}))
+    const ch=Math.max(i-7,0)
+    assert(discovered(layout,ch).includes(i))
+    if(i>6)assert(!discovered(layout,(ch+1)%6).includes(i))
+    layout[1].x=2
+    assert(!discovered(layout,ch).includes(i))
+  }
+})
+test('full compression archives layouts and upgrades through ascension, JSON and a device transfer',()=>{
+  const s=fresh()
+  for(let ch=0;ch<6;ch++){
+    s.phase='shop';s.coins=1e42
+    for(let i=1;i<count;i++)assert(buy(s,'part',i,i===1?{x:-1,y:0}:i===2?{x:-1,y:1}:i===3?{x:-1,y:2}:undefined))
+    assert(s.patterns.includes(1))
+    s.design=1
+    const plan=affordableRanks(s)
+    for(const id of plan.ids)assert(buy(s,'tune',id))
+    assert.deepEqual(s.levels,tunes.map(t=>t[4]))
+    const copy=JSON.parse(JSON.stringify(s))
+    assert(nextBuild(s,ch%3))
+    assert.equal(s.design,1)
+    assert.deepEqual(s.big.archive[ch].layout,copy.layout)
+  }
+  s.big.built=Array.from({length:18},(_,i)=>i)
+  assert(ascend(s,0))
+  const restored=restoreFile(backup(s))
+  assert.deepEqual(restored.universe[0].assembly.archive,s.universe[0].assembly.archive)
+  assert.equal(restored.universe[0].assembly.archive[0].layout[1].x,-1)
+  assert(restored.patterns.includes(1))
+  assert.equal(restored.design,1)
+  assert.equal(restored.parts.length,1)
+})
+test('transfer banks only the exported copy and rejects cyclic or invalid input',()=>{
+  const s=fresh()
+  s.phase='shop';s.coins=200
+  buy(s,'part',1);buy(s,'part',2);s.phase='ready'
+  start(s);step(s,stats(s),1,1)
+  const saved=backup(s)
+  assert.equal(s.phase,'running')
+  assert.equal(restoreFile(saved).phase,'shop')
+  const file=JSON.parse(saved)
+  file.save.layout[1].parent=2
+  assert.throws(()=>restoreFile(JSON.stringify(file)))
+  file.save.layout=null
+  file.save.coins='invalid'
+  assert.throws(()=>restoreFile(JSON.stringify(file)))
+})
+test('fourth spark energizes the entire machine and satellites recover missed sparks',()=>{
+  const s=fresh()
+  s.parts=[0,1,2,3,4,5,6,7]
+  s.universe=[{power:0}]
+  start(s)
+  const a=stats(s)
+  s.run.hits=3
+  s.run.next=.01
+  step(s,a,.02,1)
+  assert(s.run.gold)
+  assert(hit(s,a)>=3*s.parts.length*a.power)
+  s.run.next=.01
+  step(s,a,.02,1)
+  s.run.next=.01
+  step(s,a,.02,1)
+  assert.equal(s.run.rescues,1)
+  assert.equal(s.run.hits,5)
+})
+test('advanced upper games award rail, constellation, chime and reflected catches',()=>{
+  for(let kind=0;kind<4;kind++){
+    const board=emptySystem()
+    board.built=[0,1,2]
+    startSystem(kind,board,[1])
+    const r=board.run
+    assert(r.t.advanced)
+    const n=[4,5,1,1][kind]
+    for(let i=0;i<n;i++){
+      const p={id:i+1,x:[74,180,286][i%3],y:110,drift:0,angle:kind===3?Math.PI/2:r.angle,age:kind===3?1.35:1.7,life:kind===0?1.8:3}
+      r.targets=[p];r.next=2
+      if(kind!==3)systemInput(kind,r,p.x,p.y,true)
+      systemStep(kind,board,.02)
+    }
+    assert.equal(r.hits,n)
+    if(kind!==3)assert(r.flashes.at(-1).multiplier>=2)
+  }
+})
+
+import {execFileSync} from 'node:child_process'
+import {readdirSync} from 'node:fs'
+import {device} from '../game/art.js'
+import {evolution} from '../game/drive.js'
+test('every shipped module parses, including browser-only views',()=>{
+  for(const file of readdirSync('game').filter(f=>f.endsWith('.js'))){
+    execFileSync(process.execPath,['--check','game/'+file],{stdio:'inherit'})
+  }
+})
+test('all 18 builds have valid SVG and the correct generation of workshop tools',()=>{
+  const tools=new Set()
+  for(let world=0;world<3;world++)for(let ch=0;ch<6;ch++){
+    const s=fresh(Array(ch).fill(0))
+    s.universe=Array(world).fill({power:0})
+    for(let id=0;id<count;id++){
+      const kind=partType(id,ch,world)
+      assert.doesNotMatch(device(kind,ch,id),/undefined|NaN/)
+      if(evolution(kind)){
+        assert.equal(evolution(kind).name,partName(s,id))
+        tools.add(kind)
+      }
+    }
+  }
+  assert.equal(tools.size,20)
+})

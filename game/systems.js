@@ -4,6 +4,7 @@ export const systems=[
   {
     title:'The Dynamo', resource:'Watts', theme:'#51ead6',
     guide:'Slide across the rails to catch charged cells. Gold cells carry triple power.',
+    trick:'Catch all three rails to electrify the next three cells for double power.',
     lines:['Alternator','Grid','Storage'],
     parts:[
       ['Copper windings','yield','coil'],['Sliding contact','reach','magnet'],['Lead cell','idle','cell'],
@@ -17,6 +18,7 @@ export const systems=[
   {
     title:'The Observatory',resource:'Photons',theme:'#7be0ff',
     guide:'Sweep your lens over drifting stars before they fade. Gold stars are worth triple.',
+    trick:'Every five stars draw a constellation. Wide constellations pay more.',
     lines:['Optics','Tracking','Research'],
     parts:[
       ['Finder scope','reach','scope'],['Equatorial mount','time','gyroscope'],['Photometer','yield','meter'],
@@ -30,6 +32,7 @@ export const systems=[
   {
     title:'The Cosmic Clock',resource:'Ticks',theme:'#ffbd74',
     guide:'Tap anywhere when the sweeping hand meets a lit jewel. Chain accurate taps for a bonus.',
+    trick:'Hit the center of the green arc for a double chime.',
     lines:['Escapement','Balance','Chimes'],
     parts:[
       ['Pallet fork','reach','fork'],['Mainspring','time','spring'],['Copper bell','yield','bell'],
@@ -43,6 +46,7 @@ export const systems=[
   {
     title:'Universal machine',resource:'Stardust',theme:'#e0adff',
     guide:'Drag around the core to steer your collector. Intercept comets at the bright orbit. Gold comets count triple.',
+    trick:'A second collector mirrors yours. Line up either end for a catch.',
     lines:['Gravity','Light','Spacetime'],
     parts:[
       ['Gravity well','reach','well'],['Solar sail','yield','sail'],['Time crystal','time','crystal'],
@@ -94,7 +98,7 @@ export function traits(kind,board,source){
   const n=key=>levels[key]||0
   const modules=value=>source.filter(x=>x===value).length
   return {
-    duration:18+n('time')*3+modules(2), reach:1+n('reach')*.28,
+    kind,advanced:board.built.length>=3,duration:18+n('time')*3+modules(2), reach:1+n('reach')*.28,
     value:(1+.3*n('yield')+.1*modules(1))*2**n('double'),
     passive:.5+n('idle')+.2*modules(0),gold:.16+n('gold')*.14,
     rate:1+.2*n('rush'),combo:.05+.1*n('combo'),shield:n('shield'),
@@ -140,9 +144,28 @@ function collect(r,p){
   r.hits++;r.combo++;r.best=Math.max(r.combo,r.best)
   const t=r.t
   const base=(p.gold?3:1)*t.value*(1+Math.min(8,r.combo-1)*t.combo)
-  const value=base*(r.hits%4===0?1+t.echo:1)*(r.hits%5===0?1+3*t.burst:1)
+  let multiplier=1
+  if(t.advanced){
+    if(t.kind===0){
+      if(r.live>0){multiplier=2;r.live--}
+      else{
+        r.rails=(r.rails||0)|(1<<Math.round((p.x-74)/106))
+        if(r.rails===7){r.rails=0;r.live=3}
+      }
+    }
+    if(t.kind===1){
+      if(!r.stars||r.stars.length===5)r.stars=[]
+      r.stars.push({x:p.x,y:p.y})
+      if(r.stars.length===5){
+        const length=r.stars.slice(1).reduce((sum,v,i)=>sum+Math.hypot(v.x-r.stars[i].x,v.y-r.stars[i].y),0)
+        multiplier=2+Math.min(4,Math.floor(length/185))
+      }
+    }
+    if(t.kind===2&&gap(p.angle,r.angle)<=.14)multiplier=2
+  }
+  const value=multiplier*base*(r.hits%4===0?1+t.echo:1)*(r.hits%5===0?1+3*t.burst:1)
   r.score+=value
-  r.flashes.push({x:p.x,y:p.y,age:0,value})
+  r.flashes.push({x:p.x,y:p.y,age:0,value,multiplier})
   p.done=true
 }
 export function systemInput(kind,r,x,y,tap){
@@ -187,7 +210,7 @@ export function systemStep(kind,board,dt,random=Math.random){
     }else{
       const radius=188-p.age*58
       Object.assign(p,point(p.angle,radius))
-      caught=Math.abs(radius-109)<15*t.reach&&gap(p.angle,r.angle)<.27*t.reach
+      caught=Math.abs(radius-109)<15*t.reach&&(gap(p.angle,r.angle)<.27*t.reach||(t.advanced&&gap(p.angle,r.angle+Math.PI)<.27*t.reach))
     }
     if(caught||(expired&&t.helper&&p.id%6<t.helper))collect(r,p)
     else if(expired){miss(r);p.done=true}

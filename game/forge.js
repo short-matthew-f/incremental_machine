@@ -1,7 +1,7 @@
 import {assembly} from './assembly.js'
 import { systems,emptySystem,options,cost,perks,fitPart,limit,startSystem,finishSystem,systemStep,systemInput,TAU,point } from './systems.js'
 import { icon,svg,instrument,repeat,ink } from './art.js'
-import { enable,sound } from './sound.js'
+import { enable,sound,musicBox } from './sound.js'
 import { motion } from './scene.js'
 import { fmt } from './engine.js'
 
@@ -41,10 +41,22 @@ function paint(kind,r){
   const theme=systems[kind].theme
   switch(kind){
     case 0:
+      if(r.t.advanced){
+        for(let i=0;i<3;i++){
+          const x=74+i*106,on=r.live>0||(r.rails&(1<<i))
+          art+=circle(x,28,28,'none',on?gold:'#3a7784',4)
+          if(r.live)art+=path('M'+x+' 55l-11 48 21 41 -16 50 9 46 -12 35 9 43',gold,5,'opacity=".52"')
+        }
+      }
       art+=put(r.x,344,.53,instrument('magnet',gold))+
         path('M'+(r.x-32)+' '+(338-22*r.t.reach)+'h64','#72ffde',6)
       break
     case 1:
+      if(r.stars?.length){
+        const line=r.stars.map(p=>p.x+' '+p.y).join('L')
+        art+=path('M'+line+(r.stars.length===5?'Z':'L'+r.x+' '+r.y),gold,2,'stroke-dasharray="4 4"')
+        art+=r.stars.map(p=>star(p.x,p.y,7,gold)).join('')
+      }
       art+=circle(r.x,r.y,30*r.t.reach,'#62dbff33','#98f6fd',3)+path('M'+r.x+' '+(r.y-13)+'v26m-13 -13h26','#cefaff',2)
       break
     case 2:{
@@ -57,6 +69,7 @@ function paint(kind,r){
       art+=path('M'+a.x+' '+a.y+'A109 109 0 0 1 '+b.x+' '+b.y,'#ffbafd',16)
       const q=point(r.angle,109)
       art+=put(q.x,q.y,.28,instrument('satellite',theme))
+      if(r.t.advanced)art+=path('M'+(360-a.x)+' '+(424-a.y)+'A109 109 0 0 1 '+(360-b.x)+' '+(424-b.y),gold,12)+put(360-q.x,424-q.y,.27,instrument('satellite',gold))
     }
   }
   for(const p of r.targets){
@@ -64,6 +77,10 @@ function paint(kind,r){
     if(kind===2){
       const a=point(p.angle-.39*r.t.reach,126),b=point(p.angle+.39*r.t.reach,126)
       art+=path('M'+a.x+' '+a.y+'A126 126 0 0 1 '+b.x+' '+b.y,'#4bf8c05c',29)
+      if(r.t.advanced){
+        const a=point(p.angle-.14,126),b=point(p.angle+.14,126)
+        art+=path('M'+a.x+' '+a.y+'A126 126 0 0 1 '+b.x+' '+b.y,'#5dfca6',34)
+      }
     }
     if(kind===3){
       const end=point(p.angle,188-p.age*58+26)
@@ -74,13 +91,14 @@ function paint(kind,r){
     else art+=star(p.x,p.y,kind===1?19-8*p.age/p.life:16,color)
     if(p.gold)art+=word(p.x,p.y-18,'×3',gold)
   }
-  for(const f of r.flashes)art+=word(f.x,f.y-40*f.age,'+'+Math.round(f.value),gold,20)
+  for(const f of r.flashes)art+=word(f.x,f.y-40*f.age,(f.multiplier>1?'×'+f.multiplier+'  ':'')+'+'+Math.round(f.value),gold,20)
   return art
 }
 export function openSystem(s,kind,{demo=false,save,exit}){
   const box=$('forge')
   if(box.open)return
   let board,source,info,paused=false,last=0,raf,spin,turns=0,hits=0,lastSave=0,activePointer=null
+  const score=musicBox()
   const fx=name=>sound(name,s.sound)
   function load(next){
     kind=next
@@ -109,7 +127,7 @@ export function openSystem(s,kind,{demo=false,save,exit}){
     $('demoTabs').hidden=!demo||!!r
     $('forgeShop').hidden=!!r
     $('exitForge').ariaLabel=r?'Pause and leave':'Close'
-    $('runHelp').textContent=info.guide
+    $('runHelp').textContent=board.built.length>=3?(r?info.trick:info.guide+' '+info.trick):info.guide
     if(!r&&!demo&&board.built.length===limit(kind,source.length)){
       $('runHelp').textContent=board.built.length===info.parts.length?
         (kind===3?'The three great machines are in sync. Bring the universe to life.':'All six compressed machines are ready for ascension.'):
@@ -161,6 +179,7 @@ export function openSystem(s,kind,{demo=false,save,exit}){
     last=now
     const r=board.run
     if(!document.hidden&&r&&!paused){
+      score(s,dt,.88,8+board.built.length*2,kind+2,r.combo>=6)
       const n=Math.ceil(dt/.04)
       for(let i=0;i<n;i++)systemStep(kind,board,dt/n)
       if(board.run){

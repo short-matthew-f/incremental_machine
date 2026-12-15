@@ -1,3 +1,4 @@
+import {evolution} from './drive.js'
 export const ink='#172f3c'
 export const palette=[
   ['#39ccc1','#197c86','#116071'],['#f48845','#cc4d32','#89372f'],['#8c96ff','#535ac4','#343874'],
@@ -96,20 +97,68 @@ function tank(fill){
    piston(c(0,3,10,'#fff17d'),.45)+bolt(42,-34)+bolt(-42,44)
 }
 function special(ch,i,color,direction){
-  const t=direction*(.25+i*.2)
+  const t=direction
   if(ch===0) return [spin(wheel(red),t),press(color),spin(gear(gold,75,12,3),t)+spin(gear(metal,33,9),-t*2),press(gold)+g(spin(gear(gold,28,10),-t),'translate(41 -45)')][i]
   if(ch===1) return [tank(red),press(red),tank('#82dbe8')+g(gauge(),'scale(1.4)'),spin(wheel(color)+gear(metal,36,9),t)][i]
   if(ch===2) return [spin(gear(color,76,12),t)+spin(gear(gold,33),-t), tube('M0 66V-50',27)+repeat(5,j=>rect(-43,j*18-30,86,13,5,color))+piston(c(0,-49,20,'#97f8ff'),.5),tank(color),spin(wheel('#88eeed'),t)+p(glyphs.bolt,gold,1).replace('<path','<path transform="scale(3) translate(-12 -12)"')][i]
+  if(ch===3&&i===1)return instrument('sun',gold,.5)+g(instrument('lens',color),'translate(25 24) scale(.76)')
+  if(ch===3&&i===2)return instrument('moon',metal,.75)+g(spin(gear(color,31,9)),'translate(-38 39)')
+  if(ch===3&&i===3)return instrument('furnace',gold)+g(spin(cog(34,8,color)),'translate(0 -42)')
   if(ch===3) return spin(c(0,0,72,ink)+c(0,0,62,'none',2).replace('<circle','<circle stroke="white"')+c(0,0,40,'none',2).replace('<circle','<circle stroke="#aac7d9"')+c(0,0,20,gold)+c(0,60,14,red)+c(-39,0,10,metal)+c(48,-36,10,color),t)+spin(i%2?cog(40,12,gold):gear(color,26,10),-t)
   if(ch===4 && i===0) return spin(gear(gold,66,12),t)+piston(rect(-8,-53,16,101,6,metal)+c(0,50,24,red)+bolt(0,50,10))
   if(ch===4 && i===2) return spin(wheel(color),t)+spin(gear(gold,40,12,3),-t)
   if(ch===4 && i===3) return g(gauge(),'scale(2.4)')+g(spin(gear(color,35,12),t),'translate(-41 37)')
   if(ch===4) return g(gauge(),'scale(2.7)')+spin(p('M0 14V-49','none',7)+c(0,0,9,gold),t)+spin(p('M0 0L36 0','none',6,red),-t*.5)
+  if(i===1)return instrument('crystal',color)+spin(cog(73,9,'none',5),-.5)
+  if(i===2)return instrument('portal',color)+spin(gear(metal,28,8))
+  if(i===3)return instrument('blackhole',color,-.5)+spin(cog(71,15,'none',4))
   return spin(cog(75,8,color)+repeat(6,j=>g(p('M0 5L-24 -32L0 -56L24 -32Z',['#ff6e64','#76e0d5','#9a9eff'][j%3]),'rotate('+60*j+')')),t)+spin(gear(gold,30,10),-t)
+}
+function workshopPart(type,paint){
+  const blue='#66e3f1', purple='#ad92ff'
+  const plate=rect(-72,-67,144,134,18,paint,5)+rect(-61,-56,122,112,10,'#25485a',4)+bolt(-60,55)+bolt(60,55)+bolt(-60,-55)+bolt(60,-55)
+  const axle=(x,y,r,v=1)=>g(spin(gear(gold,r,10,4),v),'translate('+x+' '+y+')')
+  const base=rect(-75,52,150,22,6,paint,5)+bolt(-60,63)+bolt(60,63)
+  const stream=d=>p(d,'none',13)+p(d,'none',8,blue)+p(d,'none',4,light).replace('<path','<path data-belt="" stroke-dasharray="6 10"')
+  switch(type){
+    case 'pinion':return c(0,0,68,ink,4)+c(0,0,62,paint)+c(0,0,56,'#335064')+spin(gear(gold,49,8,4))
+    case 'reducer':return spin(gear(red,88,32,8)+wheel(gold))+axle(0,0,33,-2)
+    case 'water':return stream('M-78 49V-70H-15Q0 -70 0 -58V5')+
+      spin(wheel(paint)+repeat(10,i=>g(p('M-17 -59L-19 -75Q-18 -85 18 -77L15 -58Z',gold,4)+p('M-13 -74H10','none',5,blue),'rotate('+i*36+')')))+
+      stream('M-69 68Q-55 58 -44 68T-17 68T10 68T37 68T64 68')
+    case 'conveyor':return base+rect(-78,-11,156,67,31,ink)+
+      p('M-50 -6H50A27 27 0 0 1 50 48H-50A27 27 0 0 1 -50 -6','none',8,metal).replace('<path','<path data-belt="" stroke-dasharray="11 5"')+
+      [-49,0,49].map(x=>axle(x,21,22)).join('')+
+      repeat(3,i=>g(piston(c(0,-34,23,gold,4)+c(0,-34,15,'#ee9031')+p('M0 -42V-26','none',6,light),i%2?.53:-.53),'translate('+(i-1)*52+' 0)'))
+    case 'hydraulic':return stream('M-57 45V-74H55V44')+base+press(red)+g(gauge(),'translate(45 -49) scale(1.25)')+
+      piston(g(p('M-7 -15Q-15 -4 0 1Q15 -4 7 -15L0 -26Z',blue),'translate(-63 12)'),.65)
+    case 'winder':return c(0,0,76,paint,5)+c(0,0,67,ink)+spin(p('M0 0C-20 -22 -34 25 0 25C45 25 48 -37 0 -37C-67 -37 -67 53 0 53Q47 53 58 8','none',11,gold))+bolt(0,0,12)
+    case 'computer':return plate+repeat(3,i=>g(rect(-51,-18,102,35,4,metal)+
+      repeat(4,j=>g(rect(-10,-14,20,28,4,ink,1)+piston(rect(-6,-6,12,12,2,(i+j)%2?blue:gold,1),((i+j)%2?.42:-.42)),'translate('+(j*24-36)+' 0)')),'translate(0 '+(i-1)*36+')'))+axle(48,47,32)+axle(-49,-52,24,-2)
+    case 'generator':return base+shaftCoils()+spin(gear(paint,52,12))+g(p(glyphs.bolt,gold,1),'scale(2.6) translate(-12 -12)')
+    case 'battery':return base+repeat(3,i=>g(rect(-19,-72,38,138,12,metal,4)+rect(-15,-59,30,106,9,ink)+
+      repeat(4,j=>rect(-11,-52+j*24,22,19,3,[blue,gold,red][i],1))+piston(c(0,-4,10,light),i===1?2:-2)+rect(-13,-81,26,13,3,red),'translate('+(i-1)*46+' 0)'))
+    case 'walker':return base+p('M-38 53L-13 -34H13L38 53Z',paint,5)+repeat(2,i=>g(piston(rect(-6,-39,12,88,4,metal)+rect(-18,6,36,42,6,red)+bolt(0,17),i?-1:1),'translate('+(i?57:-57)+' 0)'))+
+      g(g(rect(-76,-10,152,20,6,gold,4)+bolt(57,0)+bolt(-57,0)+bolt(0,0,12),'','data-rock=""'),'translate(0 -38)')
+    case 'loom':return plate+repeat(6,i=>g(p('M0 -54V54','none',6,i%2?blue:gold)+piston(rect(-8,-14,16,28,4,red)+bolt(0,0),i%2?1.8:-1.8),'translate('+(i*19-47)+' 0)'))+axle(0,54,30)
+    case 'gravity':return c(0,0,77,ink,5)+spin(repeat(6,i=>g(p('M0 0Q-77 -24 -25 -69Q-50 -35 15 -18Z',i%2?purple:blue,2)+c(0,-61,7,gold),'rotate('+i*60+')')))+spin(gear(gold,32,10),-2)+c(0,0,14,ink)
+  }
+}
+function shaftCoils(){
+  return rect(-73,-52,146,99,12,metal,5)+repeat(2,i=>g(repeat(6,j=>rect(-18,-44+j*15,36,14,5,'#ef7542')),'translate('+(i?58:-58)+' 0)'))
 }
 export function device(type,ch,i) {
   const color=[gold,palette[ch][0],metal,red][i%4]
-  const dir=i<=2?-.5:(i%2?1:-1)*(i%4+1)*.23
+  const kit=evolution(type)
+  if(kit){
+    const orbital=kit.world===1,tint=orbital?'#76edfb':'#ffb452'
+    const ring=orbital?spin(c(0,0,79,'#244e6b',5)+c(0,0,66,'none',5)+repeat(6,j=>g(c(0,-73,5,j%2?light:tint),'rotate('+j*60+')')),-.25)
+      :spin(cog(89,18,'#efa637',5)+c(0,0,68,'#633e50',4)+repeat(12,j=>g(p('M0 -61V-51','none',4,light),'rotate('+j*30+')')),.25)
+    const module=g(instrument(kit.instrument,tint,.5),'scale(.78)')
+    const tool=g(workshopPart(kit.base,palette[ch][0]),'translate(-48 44) scale(.52)')
+    return ring+module+tool
+  }
+  const dir=1
   if(type.startsWith('special')) return special(ch,Number(type.at(-1)),palette[ch][0],Math.sign(dir))
   switch(type){
     case 'gear':return spin(gear(i===1?gold:color,86,16),dir)
@@ -120,7 +169,7 @@ export function device(type,ch,i) {
     case 'twin':return g(spin(gear(color,50,12),dir),'translate(-28 -30)')+g(spin(gear(gold,43,10),-dir*1.2),'translate(32 30)')
     case 'press':return press(color)
     case 'crown':return spin(gear(gold,86,18),dir)+spin(cog(41,8,red)+c(0,0,23,light),-dir)
-    default:return instrument(type,color,dir)
+    default:return workshopPart(type,color)??instrument(type,color,dir)
   }
 }
 export function link(x,y,u,v,belt) {
