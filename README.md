@@ -16,6 +16,17 @@ After the belt, pick the **Flywheel** for a faster machine right away. Choose th
 
 At seven parts, look for **Workshop → Upgrades → Starter** to unlock hands-free runs. Each upgrade shows what changes at the next rank. You can review a bundle before buying it. Use **Undo** immediately after a purchase for a full refund, including a whole bundle. This covers one purchase and expires on another change, entering the Lab or leaving the workshop.
 
+## Part tricks
+
+Each of the 60 parts you can add to a small machine has an automatic trick. The newest part goes first after about a second of turning. Other parts take turns every four powered seconds. You can keep cranking or let the motor handle them.
+
+- **Drive gear** bounces a penny back to the crank for a bonus turn of coins.
+- **Speed pinion** sends nuts and bolts flying. Its two-second burst gets stronger with each downstream part, up to five.
+- **Flywheel** slows stamina drain by 40% for two seconds. **Torque wheel** increases turn pay according to its actual shaft torque.
+- **Twin gears** copy a payout, including critical hits. **Return belt** winds stamina back onto the clock.
+
+After fitting the Drive gear, tap **Tricks** beside the machine in the workshop. Use the picker to see installed parts and preview the next choices with automatic placement. To compare a specific socket, turn on **Place by hand**, pick a spot and tap **Trick** before confirming. You can also replay tricks from **Inspect & move** and **Settings → Part tricks**. Previews never pay or spend coins.
+
 ## The Invention Lab
 
 Open **Workshop → Lab** between runs. Your first discovery earns one insight. Earn more by completing runs, building parts, compressing and ascending. Insight, research, crew, journal entries and designs carry across all three scales. The game gives older saves credit for milestones already reached.
@@ -65,7 +76,7 @@ On iPhone, open the game in Safari and choose **Share → Add to Home Screen**. 
 
 Use **Settings → Save file → Save a copy** before switching browsers or installing. Open **Load from Files** in the other app, check the displayed progress and explicitly choose **Replace local save**. Exporting banks unfinished runs in the file while leaving the original session alone. The separate Free build sandbox stays on its device.
 
-The game caches its files for offline play after the first successful install. A service worker checks for updates at launch, on return to the foreground and after reconnecting. It replaces the cache only after the whole release downloads. The page saves progress and reloads on activation. An interrupted run reopens paused.
+Settings and the pause menu show the release number beside the title and the exact build identifier below the save status. The game caches its files for offline play after the first successful install. A service worker checks for updates at launch, on return to the foreground and after reconnecting. It replaces the cache only after the whole release downloads. The page saves progress and reloads on activation. An interrupted run reopens paused.
 
 ## Develop
 
@@ -87,4 +98,4 @@ npm run test:browser
 
 The game tests simulate an entire campaign. The browser suite checks purchases, storage, offline loading, updates and the finale. To test one browser, set `ENGINE` to `chromium` or `webkit`. For real-device QA, inspect the installed app on an iPhone in both orientations, especially the top edge and home indicator.
 
-Pushes to main run the GitHub Pages workflow. It tests the simulation, copies the two locally served fonts and their licenses, builds the service worker with a content fingerprint and deploys only the static output.
+The release number comes from `package.json`. The builder stamps the page and service worker with the same content fingerprint. Pushes to main run the GitHub Pages workflow. It tests the simulation, copies the two locally served fonts and their licenses, builds the service worker with a content fingerprint and deploys only the static output.

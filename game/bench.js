@@ -1,3 +1,4 @@
+import {openTricks} from './showcase.js'
 import { layoutOf, pixels, pitchX, pitchY, relocate, sockets } from './layout.js'
 import {turnChange,driven,neighbors,explain,layoutChange,activeBonuses,suggestSpot,suggestSwap,arrangeRecipe,purpose} from './guide.js'
 import { network,role,tooling,inherited,model,patterns,discovered } from './drive.js'
@@ -113,6 +114,8 @@ export function openBench(s,mode,id,onDone,target=null){
     const net=network(layout,type,ch,free?{}:s)
     const items=pixels(layout)
     const focus=net.nodes[(selected??pending)?.id??added]
+    $('seeTrick').hidden=free||!focus?.id
+    $('seeTrick').onclick=()=>openTricks({...s,parts:layout.map(p=>p.id)},net,focus.id)
     const found=free?[]:discovered(layout,ch).filter(i=>!s.patterns.includes(i))
     const changes=layoutChange(previous,net)
     const line=$('instruction'),forecast=$('forecast')

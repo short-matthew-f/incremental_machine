@@ -24,3 +24,7 @@ export const hints=[
   'Time your tap as the dial turns green for double spark value. Your first six hits add a second each.',
   'Find the echo after each spark for a second payout. Every fifth turn repeats the chain.'
 ]
+
+export const devices = ['crank','gear','belt','gear','special0','gear','special1','twin','special2','belt','wheel','special3','press','special0','pipe','twin','special1','wheel','special2','belt','press','special3','gear','special0','press','special1','twin','special2','press','special3','twin','special0','special1','special2','special3','wheel',
+  'twin','special1','press','special2','belt','special3','wheel','special0','gear','special2','twin','special1','special3','wheel','pipe','special2','special1','twin','special0','special3','wheel','special1','special0','special3','crown']
+export const specials=devices.flatMap((v,i)=>v.startsWith('special')?[i]:[])

@@ -1,7 +1,8 @@
+import {advanceTricks} from './tricks.js'
 import {plumbing,emptyFlow,pump,chooseEvent,trigger,circuit} from './flow.js'
 import {notebook,fittingsState,knowledge,installedPart,record,rewards,depth} from './invention.js'
 import {emptySystem,systems} from './systems.js'
-import {fittings,hints} from './catalog.js'
+import {fittings,hints,devices,specials} from './catalog.js'
 import {network,patterns,model,evolution,tooling,discovered} from './drive.js'
 import {addPart,layoutOf} from './layout.js'
 // A turn is the common clock for production, animation and every attached device.
@@ -68,9 +69,6 @@ export const conditions = [
   'Short circuits cut boosts in half.'
 ]
 export const condition = s => cycle(s) ? (chapter(s)+cycle(s)-1)%conditions.length : -1
-const devices = ['crank','gear','belt','gear','special0','gear','special1','twin','special2','belt','wheel','special3','press','special0','pipe','twin','special1','wheel','special2','belt','press','special3','gear','special0','press','special1','twin','special2','press','special3','twin','special0','special1','special2','special3','wheel',
-  'twin','special1','press','special2','belt','special3','wheel','special0','gear','special2','twin','special1','special3','wheel','pipe','special2','special1','twin','special0','special3','wheel','special1','special0','special3','crown']
-const specials=devices.flatMap((v,i)=>v.startsWith('special')?[i]:[])
 export const fitting=id=>specials.indexOf(id)%12
 export const partType = (id,ch=0,world=0) => model(id,world)??tooling[id]?.[1] ?? (fitting(id)>=4 ? fittings[ch][fitting(id)-4][1] : fitting(id)>=0?'special'+fitting(id):devices[id])
 export function partName(s,id){
@@ -255,7 +253,8 @@ export function sparkFactor(r,a){
 function light(s,a,random,previous=null){
   const r=s.run, candidates=s.parts.filter(id=>id!==previous)
   r.spark=candidates[Math.floor(random()*candidates.length)]
-  r.gold=(r.hits+1)%4===0
+  r.gold=(r.hits+1)%4===0||!!r.tricks?.gold
+  if(r.tricks)r.tricks.gold=false
   r.event=chooseEvent(r,a,random)
   r.age=0
   r.next=r.volley?Math.min(a.window,1.6):a.window
@@ -284,20 +283,24 @@ export function hit(s,a,random=Math.random) {
   const chain=circuit(a,previous,event)
   r.links=(r.links||0)+chain.wave.length
   if(a.charge)r.charge=Math.min(1,(r.charge||0)+.055*chain.cells)
-  const amount=factor*a.power*(chain.wave.length+.25*chain.presses)*a.spark*(1+Math.floor(a.echo)+(random()<a.echo%1?1:0))*(1+.2*(r.combo-1))
+  const amount=factor*(1+(r.tricks?.echo||0))*a.power*(chain.wave.length+.25*chain.presses)*a.spark*(1+Math.floor(a.echo)+(random()<a.echo%1?1:0))*(1+.2*(r.combo-1))
+  if(r.tricks)r.tricks.echo=0
   pay(s,amount)
   return amount
 }
 export function step(s,a,dt,input,random=Math.random) {
   const r=s.run
   if(!r) return
-  dt=Math.min(dt,r.left)
+  if(!r.left)return 0
+  const trick=r.tricks?.left>0?r.tricks:null
+  const drain=1-(trick?.slow||0)
+  if(drain)dt=Math.min(dt,r.left/drain)
   // An idle starter gradually engages a governor. Holding is always stronger.
   r.assisted=input||!a.assist?0:Math.min(.6,(r.assisted||0)+dt*.2)
   if(!dt)return 0
   if(r.surge&&(r.surge.left-=dt)<=0)r.surge=null
   const racing=r.surge?.event===4
-  const target=((a.rule===3 && r.time<3?0:a.auto+a.manual*(r.assisted+r.flow.drive)) + a.manual*input)*(r.boost>0?a.turbo:1)*(r.burst>0?1.55:1)*(racing?1.25:1)
+  const target=(1+(trick?.speed||0))*((a.rule===3 && r.time<3?0:a.auto+a.manual*(r.assisted+r.flow.drive)) + a.manual*input)*(r.boost>0?a.turbo:1)*(r.burst>0?1.55:1)*(racing?1.25:1)
   r.speed+=(target-r.speed)*(1-Math.exp(-dt/(target>r.speed ? .18+a.pipe.load : a.coast+a.pipe.load)))
   r.time+=dt
   r.boost=Math.max(0,r.boost-dt)
@@ -315,7 +318,8 @@ export function step(s,a,dt,input,random=Math.random) {
   s.turns+=rotation
   const old=Math.floor(r.turns)
   r.turns+=rotation
-  let gain=0
+  let gain=advanceTricks(s,a,dt,rotation)
+  const t=r.tricks
   r.burst=Math.max(0,(r.burst||0)-dt)
   if(!r.burst){
     // Limit the charging current at high speeds. Bursts stay distinct at high RPM.
@@ -326,7 +330,8 @@ export function step(s,a,dt,input,random=Math.random) {
     }
   }
   for(let i=old+1;i<=Math.floor(r.turns);i++){
-    let value=a.power*(random()<a.crit?a.critValue:1)
+    let value=a.power*(random()<a.crit||t?.crit>0?a.critValue:1)
+    if(t?.crit>0)t.crit--
     switch(a.ch){
       case 0: if(i%8===0) value*=2; break
       case 1: value*=1+Math.min(1,i/32); break
@@ -336,6 +341,8 @@ export function step(s,a,dt,input,random=Math.random) {
     }
     if(a.design===7&&i%4===0)value*=2
     if(a.design===8&&r.burst)value*=3
+    if(t?.mirror){value*=1+t.mirror;t.mirror=0}
+    if(t?.left>0)value*=1+t.pay
     gain+=value*r.flow.multi*(r.surge?.power||1)
   }
   pay(s,gain)
@@ -352,7 +359,8 @@ export function step(s,a,dt,input,random=Math.random) {
       if(r.spark===null) {
         light(s,a,random)
       } else {
-        if(a.design===9||(r.rescues||0)<a.rescues){
+        if(a.design===9||(r.rescues||0)<a.rescues||t?.saves>0){
+          if(t?.saves>0&&r.rescues>=a.rescues&&a.design!==9){t.saves--;t.caught=(t.caught||0)+1}
           r.rescues=(r.rescues||0)+1
           gain+=hit(s,a,random)
         }
@@ -360,7 +368,7 @@ export function step(s,a,dt,input,random=Math.random) {
       }
     }
   }
-  r.left=Math.max(0,r.left-dt)
+  r.left=r.left-dt*drain<1e-9?0:r.left-dt*drain
   return gain
 }
 export function finish(s) {

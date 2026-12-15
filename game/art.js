@@ -106,7 +106,9 @@ function tank(fill){
 }
 function special(ch,i,color,direction){
   const t=direction
-  if(ch===0) return [spin(wheel(red),t),press(color),spin(gear(gold,75,12,3),t)+spin(gear(metal,33,9),-t*2),press(gold)+g(spin(gear(gold,28,10),-t),'translate(41 -45)')][i]
+  if(ch===0) return [flywheel(),press(color)+piston(at(0,31,coin()),.35),
+    rect(-63,51,126,21,5,metal,5)+rect(-9,-71,18,130,5,gold)+rect(-62,-7,124,14,4,metal)+radial(2,()=>g(piston(at(0,-45,stud(red,20)),.92),'rotate(90)'))+spin(gear(aqua,35,8,3)),
+    rect(-58,-66,116,130,14,gold,5)+rect(-47,-55,94,70,10,ink)+tiny(-18,-23,32,red)+tiny(27,-6,22,aqua,-1.5)+rect(-44,24,88,26,6,ink)+piston(at(0,39,coin()))][i]
   if(ch===1) return [tank(red),press(red),tank('#82dbe8')+g(gauge(),'scale(1.4)'),spin(wheel(color)+gear(metal,36,9),t)][i]
   if(ch===2) return [spin(gear(color,76,12),t)+spin(gear(gold,33),-t), tube('M0 66V-50',27)+repeat(5,j=>rect(-43,j*18-30,86,13,5,color))+piston(c(0,-49,20,'#97f8ff'),.5),tank(color),spin(wheel('#88eeed'),t)+p(glyphs.bolt,gold,1).replace('<path','<path transform="scale(3) translate(-12 -12)"')][i]
   if(ch===3&&i===1)return instrument('sun',gold,.5)+g(instrument('lens',color),'translate(25 24) scale(.76)')
@@ -129,8 +131,8 @@ function workshopPart(type,paint){
   const base=rect(-75,52,150,22,6,paint,5)+bolt(-60,63)+bolt(60,63)
   const stream=d=>p(d,'none',13)+p(d,'none',8,blue)+p(d,'none',4,light).replace('<path','<path data-belt="" stroke-dasharray="6 10"')
   switch(type){
-    case 'pinion':return c(0,0,68,ink,4)+c(0,0,62,paint)+c(0,0,56,'#335064')+spin(gear(gold,49,8,4))
-    case 'reducer':return spin(gear(red,88,32,8)+wheel(gold))+axle(0,0,33,-2)
+    case 'pinion':return turbine()
+    case 'reducer':return torqueWheel()
     case 'water':return stream('M-78 49V-70H-15Q0 -70 0 -58V5')+
       spin(wheel(paint)+repeat(10,i=>g(p('M-17 -59L-19 -75Q-18 -85 18 -77L15 -58Z',gold,4)+p('M-13 -74H10','none',5,blue),'rotate('+i*36+')')))+
       stream('M-69 68Q-55 58 -44 68T-17 68T10 68T37 68T64 68')
@@ -155,6 +157,89 @@ function workshopPart(type,paint){
 function shaftCoils(){
   return rect(-73,-52,146,99,12,metal,5)+repeat(2,i=>g(repeat(6,j=>rect(-18,-44+j*15,36,14,5,'#ef7542')),'translate('+(i?58:-58)+' 0)'))
 }
+// Individual hardware for the shared drive lines. Keep the drive type intact
+// so changing the artwork never changes a shaft ratio or a saved layout.
+const aqua='#51e7dc',violet='#b593ff',cream='#fff6da'
+const at=(x,y,body)=>g(body,'translate('+x+' '+y+')')
+const radial=(n,fn)=>repeat(n,i=>g(fn(i),'rotate('+360*i/n+')'))
+const stud=(color,r=13)=>c(0,2,r+3,ink,3)+c(0,0,r,color,3)+c(-r*.24,-r*.3,r*.27,cream,0)
+const tiny=(x,y,r,color,rate=1)=>at(x,y,spin(cog(r,9,color,4)+c(0,0,r*.52,ink)+p('M0 0V-'+r*.54,'none',6,cream)+bolt(0,0,r*.2),rate))
+const coin=()=>c(0,0,20,gold,4)+c(0,0,14,'#de782d',2)+p('M0 -10L6 0L0 10L-6 0Z',light,0)
+function turbine(){
+  return spin(radial(3,()=>p('M-10 -14Q-53 -57 -7 -79Q-32 -52 17 -10Z',aqua,5)+
+    p('M-22 -35Q-26 -54 -16 -62','none',5,cream)))+
+    spin(cog(42,8,gold,4)+radial(4,()=>c(0,-24,7,ink)),-1)+stud(red)
+}
+function flywheel(){
+  return spin(c(0,0,65,'#253948',5)+c(0,0,58,'#5a2734',3)+radial(3,()=>
+    p('M-9 -12L-19 -57L19 -57L9 -12Z',red,4)+
+    p('M-51 -53Q0 -99 51 -53L30 -30Q0 -57 -30 -30Z',red,5)+
+    p('M-36 -57Q-7 -75 19 -66','none',5,'#ffbd83')+
+    piston(at(0,-58,stud(gold,13)),.44))+c(0,0,24,gold,4)+bolt(0,0,13))
+}
+function torqueWheel(){
+  return spin(cog(84,24,'#7192a0',5)+c(0,0,67,ink)+radial(4,()=>
+    rect(-11,-62,22,65,4,'#d36336',4)+p('M-36 -55L-15 -77H15L36 -55L19 -38H-19Z',gold,5)+
+    p('M-22 -56L-9 -69H9','none',5,light)+bolt(0,-54,7)))+
+    c(0,0,35,'#b55f37',5)+spin(cog(28,8,metal),-2)+stud(red,11)
+}
+function pulley(id){
+  const band=(d)=>p(d,'none',22)+p(d,'none',12,'#bf5d39')+p(d,'none',5,cream).replace('<path','<path data-belt="" stroke-dasharray="7 9"')
+  const drum=(x,y,r,tone,rate=1)=>at(x,y,spin(c(0,0,r,tone,5)+c(0,0,r*.69,ink)+
+    radial(3,()=>p('M0 0V-'+r*.61,'none',r*.27,tone))+bolt(0,0,r*.27),rate))
+  if(id===9)return band('M-66 -37Q-66 -90 -13 -55L51 8Q88 47 48 67Q17 82 1 41L-40 -9Q-64 -14 -66 -37Z')+
+    drum(-35,-36,34,red)+drum(32,34,34,gold)+tube('M32 34H49V-52',11)+piston(at(49,-39,stud(aqua,11)),.64)
+  if(id===19)return band('M-73 0A34 34 0 0 1 -39 -34H39A34 34 0 1 1 39 34H-39A34 34 0 0 1 -73 0')+
+    drum(-39,0,32,aqua)+drum(39,0,32,red)+rect(-47,-10,94,20,9,gold,4)+bolt(-39,0)+bolt(39,0)+tube('M0 0V61',10)+piston(at(0,53,stud(metal)),.75)
+  if(id===40)return band('M-72 -28A25 25 0 1 1 -26 -58H26A25 25 0 1 1 72 -28L23 58A25 25 0 0 1 -23 58Z')+
+    drum(-49,-39,25,red)+drum(49,-39,25,red)+drum(0,46,25,gold)+tiny(0,-6,27,aqua,-1)
+  return spin(c(0,0,77,'#267e87',5)+c(0,0,69,aqua,4)+c(0,0,57,ink)+
+    radial(4,()=>p('M-4 -14Q-42 -32 -17 -60L-6 -55Q-17 -31 14 -14Z',aqua,3)+at(0,-62,bolt(0,0,5)))+
+    p('M-53 -43A68 68 0 0 1 -4 -68','none',5,cream))+c(0,0,29,'#c97841',4)+stud(gold,19)
+}
+function mechanismArt(id){
+  switch(id){
+    case 1:return spin(gear(gold,87,16,5)+at(0,-48,stud(red,9)))+
+      c(0,0,26,'#ca703a',4)+spin(c(0,0,20,cream,3)+at(0,-6,stud('#2e8194',10)),-.5)
+    case 7:return at(-28,-32,spin(gear(red,52,11,3)))+at(31,34,spin(gear(aqua,44,9,4),-11/9))+
+      at(31,34,stud(gold,10))+at(-28,-32,stud(gold,12))
+    case 10:return spin(cog(84,14,'#828bfc',4)+c(0,0,63,ink)+radial(8,()=>c(0,-56,6,light,1)))+
+      spin(radial(3,()=>tiny(0,-36,21,gold,-2)),.5)+stud(aqua,16)
+    case 12:return rect(-68,51,136,23,6,metal,5)+rect(-58,-41,19,97,5,red)+
+      at(-49,-30,g(rect(-9,-10,114,20,5,gold,5)+rect(65,-26,48,74,7,'#7f9ea8',5)+
+        rect(61,25,56,19,4,red,4)+bolt(0,0,12),'','data-hammer=""'))+
+      rect(4,36,63,18,4,gold,4)+tiny(-45,29,27,aqua)
+    case 15:return rect(-81,-17,162,34,9,metal,5)+tiny(-53,0,33,gold)+tiny(0,0,27,red,-1.25)+tiny(53,0,33,aqua)
+    case 17:return p('M0 -74V0','none',18)+g(p('M-67 -31A74 74 0 0 0 67 -31L48 -19A51 51 0 0 1 -48 -19Z',gold,5)+
+      rect(-69,-9,138,18,7,red)+at(-65,0,stud(aqua,14))+at(65,0,stud(aqua,14)),'','data-rock=""')+stud(metal,18)
+    case 22:return c(0,0,76,ink,5)+spin(cog(77,12,'#9dd958',4)+c(0,0,57,cream,4)+radial(8,()=>p('M0 -46V-40','none',7)),.25)+
+      spin(p('M0 19V-43','none',11)+p('M0 15V-40','none',5,red))+stud(gold,11)
+    case 26:return rect(-74,-63,148,126,18,'#496573',5)+rect(-63,-50,126,99,12,ink)+
+      tiny(-31,-21,37,gold)+tiny(27,18,42,metal,-.87)+piston(rect(-15,-35,30,70,9,red,4)+bolt(0,0,8))
+    case 30:return spin(radial(3,()=>rect(-7,-62,14,62,5,metal)+tiny(0,-57,27,aqua,-2)),.5)+tiny(0,0,36,gold,-1)
+    case 35:return spin(cog(85,10,red,5)+c(0,0,63,ink)+radial(5,()=>p('M0 -7L-14 -51L0 -69L14 -51Z',gold,4)))+
+      spin(cog(38,9,aqua,4),-1.5)+stud(cream)
+    case 38:return rect(-73,-57,146,114,16,'#475776',5)+rect(-60,-44,120,88,9,ink)+
+      radial(2,()=>g(piston(p('M-39 -77H39V-20L23 -7L10 -20L-1 -7L-14 -20L-25 -7L-39 -20Z',metal,4)+
+        rect(-46,-65,92,21,5,red)+bolt(0,-55),.38),'rotate(90)'))+piston(at(0,0,stud(gold,8)),1.6)
+    case 46:return spin(rect(-77,-15,154,30,5,metal)+tiny(-50,0,32,gold,-1)+tiny(50,0,32,aqua,1),.5)+
+      spin(cog(35,9,red)+c(0,0,22,ink),-1)+stud(light,10)
+    case 50:return tank(aqua)+at(0,-46,g(rect(-74,-9,148,18,7,red,4)+bolt(0,0,11),'','data-rock=""'))+
+      piston(at(61,3,p('M0 -31Q31 8 0 14Q-31 8 0 -31Z','#72dfff',4)+c(-4,0,5,cream,0)),1.7)
+    case 60:return spin(radial(8,()=>p('M-12 -31L-19 -53L0 -90L19 -53L12 -31Z',gold,5)+at(0,-59,stud(red,7))),.5)+
+      spin(cog(55,12,violet,5),-1)+c(0,0,39,ink)+p('M-32 -13L-13 -2L0 -26L13 -2L32 -13L23 17H-23Z',gold,3)+rect(-22,16,44,8,2,cream)
+  }
+}
+// Later editions have a different transmission. Duplex tools work in
+// opposition. The final editions carry a revolving three-jewel cage.
+function edition(inside,i){
+  if(i<31)return inside
+  if(i>=52)return spin(radial(3,()=>p('M-57 -54Q-15 -88 47 -65','none',12)+
+    p('M-57 -54Q-15 -88 47 -65','none',6,gold)+at(0,-75,stud(violet,12))),-.5)+g(inside,'scale(.81)')
+  return rect(-79,-33,158,66,11,'#577181',5)+
+    g(inside,'translate(-29 -22) scale(.68)')+
+    g(inside.replace(/data-spin="([^"]+)"/g,(_,n)=>'data-spin="'+(-n)+'"').replace(/data-piston="([^"]+)"/g,(_,n)=>'data-piston="'+(-n)+'"'),'translate(38 31) scale(.53)')
+}
 export function device(type,ch,i) {
   const color=[gold,palette[ch][0],metal,red][i%4]
   const kit=evolution(type)
@@ -167,17 +252,21 @@ export function device(type,ch,i) {
     return ring+module+tool
   }
   const dir=1
-  if(type.startsWith('special')) return special(ch,Number(type.at(-1)),palette[ch][0],Math.sign(dir))
+  if(type.startsWith('special')) return edition(special(ch,Number(type.at(-1)),palette[ch][0],dir),i)
+  if(type==='gear'||i>1&&['wheel','twin','press','pipe','crown'].includes(type)){
+    const unique=mechanismArt(i)
+    if(unique)return unique
+  }
   switch(type){
     case 'gear':return spin(gear(i===1?gold:color,86,16),dir)
     case 'crank':return crank(ch)
-    case 'belt':return spin(gear(gold,83,17),dir)+spin(wheel(metal),dir)
+    case 'belt':return pulley(i)
     case 'wheel':return spin(wheel(color),dir)
     case 'pipe':return tank(color)
     case 'twin':return g(spin(gear(color,50,12),dir),'translate(-28 -30)')+g(spin(gear(gold,43,10),-dir*1.2),'translate(32 30)')
     case 'press':return press(color)
     case 'crown':return spin(gear(gold,86,18),dir)+spin(cog(41,8,red)+c(0,0,23,light),-dir)
-    default:return workshopPart(type,color)??instrument(type,color,dir)
+    default:return workshopPart(type,color)??edition(instrument(type,color,dir),i)
   }
 }
 export function link(x,y,u,v,belt) {
@@ -246,7 +335,7 @@ export function instrument(kind,color=gold,v=.5){
     case 'valve':return tube('M-70 40H70',38)+shaft+g(spin(wheel(red),v),'translate(0 -24) scale(.72)')
     case 'bellows':return foot+rect(-46,-51,92,105,6,red)+piston(band+rect(-62,-64,124,17,6,metal),.6)
     case 'furnace':return rect(-62,-64,124,130,18,color,5)+rect(-48,-44,96,93,32,ink)+piston(g(p(glyphs.fire,red,1)+g(p(glyphs.fire,gold,0),'translate(6 10) scale(.5)'),'scale(3.4) translate(-12 -12)'),.45)+foot
-    case 'scale':return foot+shaft+g(p('M-67 0H67','none',14)+bolt(0,0,15)+c(-59,0,16,gold)+c(59,0,16,red),'rotate(-20)')+piston(rect(-75,-65,32,34,6,metal),.7)
+    case 'scale':return foot+shaft+g(p('M-67 0H67','none',14)+bolt(0,0,15)+c(-59,0,16,gold)+c(59,0,16,red)+rect(-65,-54,12,46,5,gold)+rect(-75,-65,32,34,6,metal),'','data-rock=""')
     case 'vault':return rect(-65,-65,130,130,16,metal,6)+rect(-53,-53,106,106,11,color,4)+g(spin(wheel(gold),v),'scale(.57)')+bolt(-42,0)
     case 'hammer':return foot+piston(g(rect(-8,-43,16,97,6,gold)+rect(-41,-57,82,35,5,metal,5),'rotate(43)'),.85)
     case 'bell':return piston(c(0,37,18,red))+p('M-66 33Q-41 15 -43 -10Q-43 -54 0 -55Q43 -54 43 -10Q41 15 66 33Z',gold,5)+rect(-70,30,140,18,7,color)+bolt(0,-58,10)+p('M-26 -10Q-26 -33 -9 -37','none',8,light)

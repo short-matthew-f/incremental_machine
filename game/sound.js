@@ -131,3 +131,21 @@ export function musicBox(){
     if(boost&&k%2===1)pluck(note*1.5,.016,.24)
   }
 }
+
+// Mechanical accents share the limiter with the crank. Each one plays
+// once at the start of a trick, independent of the number of installed parts.
+export function playTrick(art,on){
+  if(!on||!ctx||ctx.state!=='running')return
+  if(['steam','cyclone','ribbon'].includes(art))friction(1100,.1,.57,.8)
+  if(art==='smash')strike(.82)
+  const tones={
+    music:[523,659,784,1047],zip:[246,988,494],rewind:[880,659,440],
+    steam:[330,392],rain:[1175,880,988,784,659],twins:[440,660,440,660],
+    bounce:[1047,784,523],orbit:[392,587,784],float:[440,554,659],
+    ribbon:[392,784],cyclone:[293,587],spring:[220,330,440],
+    magnet:[587,293],vortex:[659,494,330,165],prism:[587,739,880,1175],
+    smash:[131,262],crown:[262,392,523,659,784,1047]
+  }[art]
+  const bend={spring:2.6,cyclone:1.9,zip:.32,rewind:.58,steam:1.22,magnet:.4,float:1.45}[art]||1
+  tones.forEach((note,i)=>pluck(note,.039,.24,art==='zip'||art==='spring'?'triangle':'sine',bend,.07+i*(art==='bounce'?.136:.062)))
+}

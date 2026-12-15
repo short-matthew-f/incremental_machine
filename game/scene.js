@@ -144,6 +144,7 @@ export function motion(svg){
   const local=el=>el.closest('[data-local="true"]')?1:0
   const axle=el=>el.closest('[data-axle]')?.dataset.axle
   const collect=(sel,fn)=>Array.from(svg.querySelectorAll(sel),fn)
+  const hammers=collect('[data-hammer]',el=>[el,ratio(el)])
   const rocks=collect('[data-rock]',el=>[el,ratio(el)])
   const rotors=collect('[data-spin]',el=>[el,+el.dataset.spin*ratio(el),local(el),axle(el)])
   const slides=collect('[data-piston]',el=>[el,+el.dataset.piston,ratio(el),local(el),axle(el)])
@@ -171,6 +172,7 @@ export function motion(svg){
     if(bed)bed.setAttribute('transform','translate(0 '+(reduced?0:jolt*4.8)+')')
     for(const el of needles)el.setAttribute('transform','rotate('+Math.min(100,-70+43*Math.sqrt(speed)+jolt*18)+')')
     for(const [el,k,isLocal,id] of rotors)el.setAttribute('transform','rotate('+((angle+360*(warp*isLocal+(r?.lead?.[id]||0)))*k%360)+')')
+    for(const [el,t] of hammers)el.setAttribute('transform','rotate('+(-6+21*cam(tick*t+.5))+')')
     for(const [el,t] of rocks)el.setAttribute('transform','rotate('+Math.sin(turns*t*Math.PI*2)*18+')')
     for(const [el,k,t,isLocal,id] of slides)el.setAttribute('transform','translate(0 '+(cam((tick+warp*isLocal+(r?.lead?.[id]||0))*t+.5)*18*k)+')')
     for(const [el,t,isLocal,id] of impacts){

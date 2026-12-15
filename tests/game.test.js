@@ -540,3 +540,84 @@ test('upgrade previews reflect real ranks without spending money',()=>{
   }
   assert.deepEqual(s,copy)
 })
+
+import {trick,advanceTricks} from '../game/tricks.js'
+test('every build has 60 distinct trick names, distinct models, and a working opening effect per part',()=>{
+  const names=new Set()
+  for(let world=0;world<3;world++)for(let ch=0;ch<6;ch++){
+    const s=fresh(Array(ch).fill(0))
+    s.universe=Array(world).fill({power:0})
+    const parts=Array.from({length:61},(_,i)=>i)
+    s.parts=parts
+    s.layout=layoutOf(s)
+    const a=stats(s),models=new Set(),titles=new Set()
+    for(const id of parts.slice(1)){
+      s.parts=parts.filter(i=>i!==id).concat(id)
+      const effect=trick(id,ch,a.net)
+      assert(effect.v>0&&effect.label)
+      titles.add(effect.title);names.add(effect.title)
+      models.add(device(partType(id,ch,world),ch,id))
+      s.phase='ready';start(s)
+      const extra=advanceTricks(s,a,1,1)
+      assert(Number.isFinite(extra)&&extra>=0)
+      assert.equal(s.run.tricks.id,id)
+      assert.equal(s.run.tricks.serial,1)
+      assert.equal(s.run.tricks.left,2)
+      step(s,a,.05,1)
+      assert(Number.isFinite(s.run.speed+s.run.left+s.run.earned))
+    }
+    assert.equal(titles.size,60)
+    assert.equal(models.size,60,'duplicate artwork in '+ch+' / '+world)
+  }
+  assert.equal(names.size,230)
+})
+test('the first trick is powered, pays once and stays in sync after a saved run resumes',()=>{
+  const s=fresh()
+  s.parts.push(1)
+  restoreSystems(s)
+  const a=stats(s)
+  start(s)
+  for(let i=0;i<40;i++)step(s,a,.05,0)
+  assert.equal(s.run.tricks.serial,0)
+  for(let i=0;i<24;i++)step(s,a,.05,1)
+  assert.equal(s.run.tricks.id,1)
+  assert.equal(s.run.earned,a.power*(Math.floor(s.run.turns)+1))
+  const copy=JSON.parse(JSON.stringify(s))
+  restoreSystems(copy)
+  for(let i=0;i<100;i++){
+    step(s,a,.05,1);step(copy,a,.05,1)
+  }
+  assert.equal(s.run.tricks.serial,2)
+  assert.deepEqual(copy,s)
+})
+test('shaft layout scales the pinion and torque tricks, mirrored turns only pay twice once',()=>{
+  const s=workshop(8)
+  const a=stats(s)
+  const forward=network(s.parts.map((id,i)=>({id,x:i,y:0,parent:i?i-1:undefined})),n=>partType(n.id),0)
+  assert.equal(trick(3,0,forward).v,45)
+  assert.equal(trick(5,0,forward).v,35)
+  s.phase='ready';start(s)
+  advanceTricks(s,a,1,1)
+  assert.equal(s.run.tricks.mirror,1)
+  for(let i=0;i<48;i++)step(s,a,.05,1,()=>.99)
+  assert.equal(s.run.tricks.mirror,0)
+  assert(s.run.turns>=2)
+  assert(Math.abs(s.run.earned-a.power*(Math.floor(s.run.turns)+1))<1e-8)
+})
+test('a slowed or frozen last fraction of stamina always expires and ends payment',()=>{
+  for(const slow of [.4,.8,1]){
+    const s=fresh()
+    s.parts.push(1,2,4)
+    const a=stats(s)
+    start(s)
+    advanceTricks(s,a,1,1)
+    assert.equal(s.run.tricks.slow,.4)
+    s.run.tricks.slow=slow
+    s.run.left=.018
+    for(let n=0;n<45;n++)step(s,a,.05,1)
+    assert.equal(s.run.left,0)
+    const before=structuredClone(s)
+    assert.equal(step(s,a,.05,1),0)
+    assert.deepEqual(before,s)
+  }
+})

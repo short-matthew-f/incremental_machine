@@ -1,3 +1,5 @@
+import {perform,openTricks} from './showcase.js'
+import {trick} from './tricks.js'
 import {openLab} from './lab.js'
 import {events,circuit} from './flow.js'
 import {entries} from './invention.js'
@@ -16,7 +18,7 @@ import {mapMachine} from './assembly.js'
 import {icon,badge,svg,device,core} from './art.js'
 import {draw,testSpin,frame,pointer,payout,chain,discharge,shower,motion} from './scene.js'
 import {landscape} from './sky.js'
-import {enable,sound,musicBox,machineBeat} from './sound.js'
+import {enable,sound,musicBox,machineBeat,playTrick} from './sound.js'
 import {watchUpdates} from './update.js'
 
 const $=id=>document.getElementById(id)
@@ -104,7 +106,7 @@ function hud(){
   $('fill').classList.toggle('low',remaining/a.duration<.25)
   $('rpm').textContent=fmt((r?.speed||0)*60+.5)
   const turning=r&&!resting()
-  $('rate').textContent=turning?number(r.speed*a.power*r.flow.multi*(r.surge?.power||1)):number(a.power)
+  $('rate').textContent=turning?number(r.speed*a.power*r.flow.multi*(r.surge?.power||1)*(r.tricks?.left?1+r.tricks.pay:1)):number(a.power)
   $('rateUnit').textContent=turning?'/ sec':'/ turn'
   $('balance').textContent=fmt(s.coins)
   $('balance').classList.toggle('large',fmt(s.coins).length>5)
@@ -120,6 +122,8 @@ function refresh(){
   $('plan').textContent=plans[chapter(s)][0]
   $('progress').innerHTML=icon('gear',16)+s.parts.length+' / '+count+' parts '+icon('play',11)
   $('workshop').hidden=!shopping
+  $('peekTricks').hidden=!shopping||s.parts.length<2
+  showCue()
   document.body.classList.toggle('shopping',shopping)
   document.body.classList.toggle('reduced',s.reduced)
   document.body.classList.toggle('dense',s.parts.length>=18)
@@ -137,6 +141,16 @@ function refresh(){
   if(hasEnded())$('shop').innerHTML=icon('star')+(s.phase==='complete'?'Results':s.phase==='universal'?'Universe':bigReady(s)?'Ascend':'Big run')
   hints()
   hud()
+}
+$('peekTricks').onclick=()=>openTricks(s,a.net)
+function showCue(){
+  const cue=$('trickCue'),t=s.run?.tricks
+  cue.hidden=!t?.left
+  $('blueprint').classList.toggle('performing',!cue.hidden)
+  if(!cue.hidden){
+    const info=trick(t.id,a.ch,a.net)
+    cue.innerHTML='<small>'+partName(s,t.id)+'</small><b>'+info.title+'</b>'+info.label
+  }
 }
 function hints(){
   const hint=$('hint'),r=s.run
@@ -207,7 +221,7 @@ for(const el of [$('assembly'),$('drive')]){
   el.oncontextmenu=e=>e.preventDefault()
 }
 window.addEventListener('keydown',e=>{
-  if($('lab').open||modal.open||$('explorer').open||$('forge').open||$('bench').open||s.phase==='shop'||e.repeat)return
+  if($('trickBook').open||$('lab').open||modal.open||$('explorer').open||$('forge').open||$('bench').open||s.phase==='shop'||e.repeat)return
   if(e.key==='Escape')return settings()
   if(e.key.toLowerCase()==='f'&&s.run?.spark!=null){e.preventDefault();return strike()}
   if(e.code!=='Space'||held||hasEnded()||e.target.matches('button:not(#drive)'))return
@@ -223,7 +237,7 @@ function loop(time){
   previous=time
   if(hasEnded()&&!$('explorer').open&&!modal.open&&!$('forge').open&&!document.hidden)frame(s)
   if(!$('lab').open&&!modal.open&&!$('explorer').open&&s.run&&!document.hidden&&!resting()){
-    const r=s.run,was=r.spark,boost=r.boost,bursts=r.bursts||0,rescues=r.rescues||0,surge=r.surge
+    const r=s.run,was=r.spark,boost=r.boost,bursts=r.bursts||0,rescues=r.rescues||0,surge=r.surge,serial=r.tricks?.serial||0,active=r.tricks?.left>0,caught=r.tricks?.caught||0
     // A slow frame should not lengthen a run. Integrate in short steps so
     // the crank still accelerates smoothly when the browser skips frames.
     const steps=Math.max(1,Math.ceil(dt/.05))
@@ -231,11 +245,17 @@ function loop(time){
       drag*=Math.exp(-dt/steps*4)
       earned+=step(s,a,dt/steps,held?1+drag:0)
     }
+    if(r.tricks?.serial>serial){
+      const info=trick(r.tricks.id,a.ch,a.net)
+      perform($('machine'),info,s.reduced)
+      playTrick(info.art,s.sound)
+      showCue()
+    }else if(active&&!r.tricks.left)showCue()
     score(s,dt,Math.min(a.displaySpeed,r.speed),s.parts.length,a.ch,r.boost||r.burst)
     beat(s,a.pipe.load,s.angle)
     if(r.rescues>rescues&&was!=null){
       discharge(s,a);fx('spark')
-      notice(a.design===9?'Ball lightning!':r.rescues>cycle(s)?'Electrician saved a spark!':'Satellite saved a spark!')
+      notice(r.tricks?.caught>caught?'Trick saved a spark!':a.design===9?'Ball lightning!':r.rescues>cycle(s)?'Electrician saved a spark!':'Satellite saved a spark!')
     }
     if(r.bursts>bursts){discharge(s,a);fx('charge')}
     if(was==null&&r.spark!=null)$('notice').hidden=true
@@ -252,6 +272,7 @@ function loop(time){
 }
 function endRun(){
   $('particles').replaceChildren()
+  $('machine').querySelector('[data-trick-flare]')?.remove()
   const book=s.run.bookAtStart??s.lab.book.length
   finish(s)
   if(s.patterns.length>seenPatterns){s.newDesign=true;seenPatterns=s.patterns.length}
@@ -434,6 +455,11 @@ function installed(id,message,previous=null){
     if(unlock[s.parts.length]&&s.lab.peak===s.parts.length&&!s.cores.length&&!cycle(s))notice('Lab · '+unlock[s.parts.length])
   }
   refresh();list();save()
+  if(id!=null){
+    const info=trick(id,a.ch,a.net)
+    perform($('machine'),info,s.reduced)
+    playTrick(info.art,s.sound)
+  }
   if(!s.reduced){
     testSpin(s)
     $('result').animate([{background:'#ffcf50'},{background:'#a2f0c9'}],{duration:530})
@@ -559,9 +585,11 @@ function transfer(){
   }
 }
 function settings(){
-  show('<h2>'+(s.run?'Paused':'Settings')+'</h2>'+
+  const version=document.querySelector('meta[name="version"]')
+  show('<h2>'+(s.run?'Paused':'Settings')+'<small id="version" title="Build '+version.dataset.build+'">v'+version.content+'</small></h2>'+
     (s.run?'<button class="big red" id="resume">Resume</button><button class="row" id="stop">End run &amp; bank '+fmt(s.run.earned)+' coins</button>':'')+
     '<button id="map" class="row">'+icon('gear')+'<span>Machine map</span>'+icon('play',16)+'</button>'+
+    (s.parts.length>1&&!hasEnded()?'<button id="settingsTricks" class="row">'+icon('spark')+'<span>Part tricks</span>'+(s.parts.length-1)+'</button>':'')+
     '<button id="journal" class="row">'+icon('star')+'<span>Field journal</span>'+s.lab.book.length+'/'+entries.length+'</button>'+
     '<button id="exhibit" class="row">'+icon('star')+'<span>Explore your machines</span>'+icon('play',16)+'</button>'+
     '<button id="transfer" class="row">'+icon('menu')+'<span>Save file</span>'+icon('play',16)+'</button>'+
@@ -570,10 +598,11 @@ function settings(){
     '<button id="motion" class="row">'+icon('spark')+'<span>Reduced effects</span>'+(s.reduced?'On':'Off')+'</button>'+
     '<p>Hold the crank for steady turns or drag in circles for more power. Tap glowing bolts to start a chain reaction.</p>'+
     '<p>Spend coins between runs. Fit all '+count+' parts to compress a machine. Run each big machine to fit 18 parts across six modules. Ascend three times and fit all 27 universal parts.</p>'+
-    '<p class="summary">'+s.rounds+' runs · '+fmt(s.turns)+' turns · '+fmt(s.total)+' coins<br>'+(saveWarning?'Saving unavailable':'Saved on this device')+'</p>'+
+    '<p class="summary">'+s.rounds+' runs · '+fmt(s.turns)+' turns · '+fmt(s.total)+' coins<br>'+(saveWarning?'Saving unavailable':'Saved on this device')+'<br>Build '+version.dataset.build+'</p>'+
     (s.run?'':'<button class="big red" id="resume">Back</button>'))
   $('map').onclick=()=>journey(defaultScale())
   $('exhibit').onclick=()=>{enable();openExplorer(s,save,defaultScale())}
+  if($('settingsTricks'))$('settingsTricks').onclick=()=>openTricks(s,a.net,s.run?.tricks?.id)
   $('journal').onclick=()=>lab(4)
   $('transfer').onclick=transfer
   $('audio').onclick=()=>{toggleSound();settings()}
