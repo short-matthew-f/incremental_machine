@@ -1,7 +1,7 @@
 import { chromium,webkit } from 'playwright'
 import { serve } from '../scripts/server.js'
 import { once } from 'node:events'
-import { fresh, count, available } from '../game/engine.js'
+import { fresh, count, available, start } from '../game/engine.js'
 import { cp, mkdtemp, appendFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
@@ -94,10 +94,26 @@ async function check(engine){
     await p.tap('#close')
     assert.deepEqual(errors,[])
     if(process.env.URL)return
+    await p.close()
+    const paused=fresh([0])
+    paused.parts=[0,1,2]
+    start(paused)
+    paused.run.spark=1
+    const recovering=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+    recovering.on('pageerror',e=>errors.push(String(e)))
+    await recovering.addInitScript(([k,s])=>localStorage.setItem(k,JSON.stringify(s)),[key,paused])
+    await recovering.goto(url)
+    await recovering.click('#resume',{timeout:7000})
+    await recovering.waitForSelector('#glow:visible')
+    await recovering.close()
     const saved=fresh([0,1,2,0,1])
     saved.reduced=true
     saved.universe=[{cores:[0,0,1,1,2,2],power:0},{cores:[0,0,1,1,2,2],power:1}]
     saved.phase='shop'
+    saved.big.built=Array.from({length:15},(_,i)=>i)
+    saved.big.bank=1000000
+    saved.cosmos.built=Array.from({length:18},(_,i)=>i)
+    saved.cosmos.bank=1000000
     while(saved.parts.length<count)saved.parts.push(available(saved)[0])
     const page=await b.newPage({viewport:{width:375,height:667},serviceWorkers:'block'})
     page.on('pageerror',e=>errors.push(String(e)))
@@ -105,12 +121,32 @@ async function check(engine){
     await page.goto(url)
     await page.click('#next')
     await page.click('[data-choice="0"]')
-    await page.click('#ascend')
+    await page.waitForSelector('#forge[open]')
+    assert.equal(await page.innerText('#forgeTitle'),'The Cosmic Clock')
+    for(let id=15;id<18;id++)await page.click('[data-fit="'+id+'"]')
+    await page.click('#runButton')
     await page.click('[data-choice="2"]')
+    await page.waitForSelector('#forge[open]')
+    assert.equal(await page.innerText('#forgeTitle'),'Universal machine')
+    assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).phase,key),'universal')
+    for(let id=18;id<27;id++)await page.click('[data-fit="'+id+'"]')
+    await page.click('#runButton')
     await page.waitForSelector('#diagram')
     assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).phase,key),'complete')
     assert.deepEqual(errors,[])
     console.log(engine.name(),'universal finale OK')
+    await page.click('#practice')
+    for(const i of [0,1,2,3]){
+      await page.click('[data-demo="'+i+'"]')
+      await page.click('#runButton')
+      await page.waitForTimeout(550)
+      await page.click('#forgeStage')
+      await page.click('#runButton')
+      await page.click('#bankRun')
+      await page.waitForSelector('#demoTabs')
+    }
+    assert.deepEqual(errors,[])
+    console.log(engine.name(),'all four practice controls OK')
   } finally {await b.close()}
 }
 try{for(const engine of (process.env.ENGINE==='chromium'?[chromium]:process.env.ENGINE==='webkit'?[webkit]:[chromium,webkit]))await check(engine)}

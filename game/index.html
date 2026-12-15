@@ -44,7 +44,7 @@
 <aside hidden id="workshop" aria-label="Workshop">
   <div class="shop-head"><h2>Workshop</h2><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
   <div id="result"></div>
-  <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button></div>
+  <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button><button id="runsTab">Practice</button></div>
   <div id="placement">
     <button id="mode" aria-pressed="false"><span></span>Place by hand</button>
     <button id="arrange">Rearrange</button>
@@ -63,6 +63,7 @@
   </div>
   <div id="surface">
     <svg id="draft" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <select id="kitPage" aria-label="Parts collection" hidden></select>
     <button id="clearBench" hidden>Clear</button>
     <div id="zoom"><button aria-label="Zoom out" id="minus">−</button><button aria-label="Fit machine" id="fit" data-icon="focus"></button><button aria-label="Zoom in" id="plus">+</button></div>
   </div>
@@ -73,6 +74,30 @@
     <div id="actions">
       <button class="big yellow" id="cancel">Cancel</button>
       <button class="big red" id="confirm"></button>
+    </div>
+  </div>
+</dialog>
+<dialog id="forge" aria-labelledby="forgeTitle">
+  <div class="forgeHeader">
+    <button id="exitForge" class="square" aria-label="Close" data-icon="close"></button>
+    <div><small id="forgeScale"></small><h2 id="forgeTitle"></h2></div>
+    <div class="wallet"><strong id="forgeBalance"></strong><small id="forgeUnit"></small></div>
+  </div>
+  <div id="demoTabs"></div>
+  <div class="forgeBody">
+    <div class="field">
+      <div class="runHUD"><span id="runClock"></span><div><i id="runFill"></i></div><span id="runChain"></span></div>
+      <svg id="forgeStage" viewBox="0 0 360 412" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg>
+      <div id="runHelp"></div>
+    </div>
+    <div class="forgeSide">
+      <div id="forgeShop">
+        <div id="forgeInfo"></div><div id="forgeParts"></div><div id="forgeMessage"></div>
+      </div>
+      <div class="runActions">
+        <button class="big yellow" id="bankRun">End run</button>
+        <button class="big red" id="runButton"></button>
+      </div>
     </div>
   </div>
 </dialog>

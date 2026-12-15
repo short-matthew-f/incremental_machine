@@ -1,6 +1,11 @@
+import { openSystem } from './forge.js'
+import { systems,limit } from './systems.js'
+import { properties,prompts } from './catalog.js'
+import { restoreSystems,bigReady,finishUniverse,fitting,sparkFactor } from './engine.js'
 import { openBench } from './bench.js'
 import {fresh,plans,stats,step,hit,finish,start,available,buy,price,tunes,partType,partName,fmt,count,chapter,cycle,effects,conditions,condition,relics,nextBuild,ascend,greatNames,ascensions} from './engine.js'
-import {icon,badge,svg,device,core,overview} from './art.js'
+import {mapMachine} from './assembly.js'
+import {icon,badge,svg,device,core} from './art.js'
 import {draw,frame,pointer,payout,chain} from './scene.js'
 import {landscape} from './sky.js'
 import {enable,sound} from './sound.js'
@@ -13,10 +18,13 @@ try {
   const stored=JSON.parse(localStorage.getItem(key))
   if(stored?.parts && stored?.universe) s=stored
 } catch {saveWarning=true}
+restoreSystems(s)
 let a=stats(s),held=null,drag=0,tab='part',previous=0,lastTick=0,saveTime=0,toastTimer,earned=0,compressing=false
 const modal=$('dialog')
 const fx=name=>sound(name,s.sound)
-const hasEnded=()=>['ascend','complete'].includes(s.phase)
+const universalStage=()=>['universal','complete'].includes(s.phase)
+const hasEnded=()=>s.phase==='ascend'||universalStage()
+const defaultScale=()=>universalStage()?2:s.phase==='ascend'?1:0
 function save(){
   try { localStorage.setItem(key,JSON.stringify(s)) }
   catch {saveWarning=true}
@@ -35,9 +43,14 @@ function init(){
   refresh()
   if(s.phase==='shop') workshop()
   if(s.phase==='running') settings()
-  if(hasEnded()) journey(s.phase==='complete'?2:1)
+  if(hasEnded()) journey(defaultScale())
   if(saveWarning)notice('Device storage unavailable. Progress may be lost.')
-  if(new URLSearchParams(location.search).has('workbench'))freeBuild()
+  const query=new URLSearchParams(location.search)
+  if(query.has('workbench'))freeBuild()
+  else if(query.has('practice')){
+    const index=['dynamo','observatory','clock','universal'].indexOf(query.get('practice'))
+    launch(Math.max(0,index),true)
+  }
   watchUpdates(save)
   requestAnimationFrame(loop)
 }
@@ -67,15 +80,15 @@ function refresh(){
   document.body.classList.toggle('reduced',s.reduced)
   document.body.dataset.world=cycle(s)
   if(hasEnded()){
-    $('chapter').textContent=s.phase==='complete'?'Universal machine':'Big machine'
-    $('plan').textContent=s.phase==='complete'?'The Perfect Machine':greatNames[cycle(s)]
-    $('progress').innerHTML=icon('star',16)+(s.phase==='complete'?'18 machines in sync':'6 modules installed')
+    $('chapter').textContent=universalStage()?'Universal machine':'Big machine'
+    $('plan').textContent=universalStage()?'The Perfect Machine':greatNames[cycle(s)]
+    $('progress').innerHTML=icon('star',16)+(s.phase==='complete'?'18 machines in sync':s.phase==='universal'?s.cosmos.built.length+' / 27 parts':'6 modules installed')
   }
   $('drive').disabled=shopping
   $('drive').querySelector('span').textContent=hasEnded()?'View machine':'Hold to crank'
   $('shop').innerHTML=s.run?icon('pause',24)+'Pause':icon('wrench',26)+'Upgrades<b id="dot" hidden>!</b>'
   if(!s.run)$('dot').hidden=!(available(s).some(i=>price(s,'part',i)<=s.coins)||tunes.some((t,i)=>s.levels[i]<t[4]&&s.parts.length>=t[3]&&price(s,'tune',i)<=s.coins)||s.parts.length===count)
-  if(hasEnded())$('shop').innerHTML=icon('star')+(s.phase==='ascend'?'Ascend':'Results')
+  if(hasEnded())$('shop').innerHTML=icon('star')+(s.phase==='complete'?'Results':s.phase==='universal'?'Universe':bigReady(s)?'Ascend':'Big run')
   hints()
   hud()
 }
@@ -83,7 +96,12 @@ function hints(){
   const hint=$('hint'),r=s.run
   hint.hidden=false
   if(hasEnded())hint.hidden=true
-  else if(r?.spark!=null)hint.innerHTML=icon('bolt')+'Tap the spark!'
+  else if(r?.spark!=null){
+    const hot=sparkFactor(r,a)>1
+    const next=hot?['','Vent now! ×3','','Solar flare! ×3','On beat! ×2','Echo! ×2'][a.ch]:prompts[a.ch]
+    if(hint.textContent!==next)hint.innerHTML=icon('bolt')+next
+    $('glow').classList.toggle('hot',hot)
+  }
   else if(r?.boost>0)hint.innerHTML=icon('fast')+'Overdrive ×'+r.combo
   else if(!r)hint.innerHTML=icon('rotate')+(a.auto?'Turn or tap to start':'Drag in circles to crank')
   else if(held==null&&!a.auto)hint.textContent='Keep turning!'
@@ -102,7 +120,7 @@ function run(){
 }
 function down(e){
   if(modal.open||s.phase==='shop'||compressing)return
-  if(hasEnded())return journey(s.phase==='complete'?2:1)
+  if(hasEnded())return journey(defaultScale())
   if(e.button!==0)return
   e.preventDefault()
   enable()
@@ -136,7 +154,7 @@ for(const el of [$('assembly'),$('drive')]){
   el.oncontextmenu=e=>e.preventDefault()
 }
 window.addEventListener('keydown',e=>{
-  if(modal.open||$('bench').open||s.phase==='shop'||e.repeat)return
+  if(modal.open||$('forge').open||$('bench').open||s.phase==='shop'||e.repeat)return
   if(e.key==='Escape')return settings()
   if(e.code!=='Space'||held||hasEnded()||e.target.matches('button:not(#drive)'))return
   e.preventDefault();enable()
@@ -149,6 +167,7 @@ window.addEventListener('keyup',e=>{if(e.code==='Space'&&held?.id==='space')rele
 function loop(time){
   const dt=Math.max(0,Math.min((time-previous)/1000,.5))
   previous=time
+  if(hasEnded()&&!modal.open&&!$('forge').open&&!document.hidden)frame(s)
   if(!modal.open&&s.run&&!document.hidden){
     const r=s.run,was=r.spark,boost=r.boost
     // A slow frame should not lengthen a run. Integrate in short steps so
@@ -158,7 +177,7 @@ function loop(time){
       drag*=Math.exp(-dt/steps*4)
       earned+=step(s,a,dt/steps,held?1+drag:0)
     }
-    if(was!==r.spark||(boost>0&&!r.boost))hints()
+    if(was!==r.spark||r.spark!=null||(boost>0&&!r.boost))hints()
     if(earned&&time-lastTick>150){
       payout(s,earned);fx('tick');lastTick=time;earned=0
     }
@@ -174,7 +193,11 @@ function endRun(){
 }
 function workshop(){
   if(compressing)return
-  if(hasEnded())return s.phase==='complete'?journey(2):compress()
+  if(hasEnded()){
+    if(s.phase==='complete')return journey(2)
+    if(s.phase==='ascend'&&bigReady(s))return compress()
+    return launch(cycle(s))
+  }
   if(s.run)return settings()
   s.phase='shop'
   $('rows').scrollTop=0
@@ -187,6 +210,7 @@ function list(){
   $('tuneTab').classList.toggle('selected',tab==='tune')
   $('partsTab').textContent='Parts '+s.parts.length+'/'+count
   $('placement').hidden=tab!=='part'
+  $('runsTab').textContent=s.cores.length||cycle(s)?'Runs':'Practice'
   $('mode').setAttribute('aria-pressed',!!s.manual)
   $('mode').hidden=s.parts.length===count
   $('arrange').hidden=s.parts.length<2
@@ -197,9 +221,8 @@ function list(){
   let body=''
   if(tab==='part'){
     for(const id of available(s)) {
-      const type=partType(id)
-      const extra={special0:' · +8% drive speed',special1:' · +15% yield',special2:' · +1s stamina',special3:' · +1 chain link'}
-      const info=id===2?' · Unlock sparks':(extra[type]||'')
+      const type=partType(id,chapter(s)),n=fitting(id)
+      const info=id===2?' · Unlock sparks':n<0?'':' · '+properties[n%4]+(n>=4?' · '+properties[n]:'')
       const view=svg('-105 -105 210 210',device(type,chapter(s),id)).replace('<svg ','<svg width="46" height="46" ')
       const lane=id>=3&&id<count-1?'<small> / Line '+('ABC'[id%3])+'</small>':''
       body+=option(id,view,partName(s,id)+lane,'+24.5% coins per turn'+info)
@@ -257,8 +280,9 @@ $('next').onclick=()=>{
   leaveShop()
   if(a.auto)run()
 }
+$('runsTab').onclick=()=>s.cores.length||cycle(s)?journey(s.cores.length?1:2):launch(0,true)
 $('shop').onclick=workshop
-$('blueprint').onclick=()=>journey(s.phase==='complete'?2:hasEnded()?1:0)
+$('blueprint').onclick=()=>journey(defaultScale())
 $('settings').onclick=settings
 function toggleSound(){
   s.sound=!s.sound;enable();fx('buy');refresh();save()
@@ -277,7 +301,7 @@ function settings(){
     '<button id="audio" class="row">'+icon(s.sound?'sound':'mute')+'<span>Sound</span>'+(s.sound?'On':'Off')+'</button>'+
     '<button id="motion" class="row">'+icon('spark')+'<span>Reduced effects</span>'+(s.reduced?'On':'Off')+'</button>'+
     '<p>Hold the crank for steady turns or drag in circles for more power. Tap glowing bolts to start a chain reaction.</p>'+
-    '<p>Spend coins between runs. Fit all '+count+' parts to compress a machine. Six modules make a big machine. Ascend three to complete the universal machine.</p>'+
+    '<p>Spend coins between runs. Fit all '+count+' parts to compress a machine. Run each big machine to fit 18 parts across six modules. Ascend three times and fit all 27 universal parts.</p>'+
     '<p class="summary">'+s.rounds+' runs · '+fmt(s.turns)+' turns · '+fmt(s.total)+' coins<br>'+(saveWarning?'Saving unavailable':'Saved on this device')+'</p>'+
     (s.run?'<button class="row" id="stop">End run &amp; bank coins</button>':'')+
     '<button class="big red" id="resume">'+(s.run?'Resume':'Back')+'</button>')
@@ -296,7 +320,7 @@ function journey(scale){
     body+='<p>'+s.parts.length+' / '+count+' parts · '+a.duration.toFixed(1)+'s stamina<br>'+(a.power<1000?Number(a.power.toFixed(2)):fmt(a.power))+' coins / turn · '+Math.round(a.auto*60)+' auto RPM</p><p>Tap sparks to trigger up to '+a.links+' links. Consecutive hits boost the next chain.</p>'
   } else {
     const universal=scale===2
-    body+='<h3>'+(universal?'Universal machine':greatNames[big])+'</h3><div id="diagram">'+overview(s,universal)+'</div>'
+    body+='<h3>'+(universal?'Universal machine':greatNames[big])+'</h3><div id="diagram">'+mapMachine(s,universal)+'</div>'
     const collection=universal?s.universe:s.cores
     body+='<div class="track-list">'+(universal?greatNames:plans.map(p=>p[0])).map((name,i)=>{
       const filled=i<collection.length
@@ -306,18 +330,58 @@ function journey(scale){
     body+=bonuses.map(id=>'<p class="caption">'+(universal?ascensions:relics)[id][1]+'</p>').join('')
     if(!collection.length)body+='<p class="caption">'+(universal?'Ascend three big machines to finish.':'Compress six small machines to ascend.')+'</p>'
   }
-  if(s.phase==='ascend')body+='<button id="ascend" class="big red">Ascend '+greatNames[big]+'</button>'
+  if(s.phase==='ascend'&&bigReady(s)&&scale===1)body+='<button id="ascend" class="big red">Ascend '+greatNames[big]+'</button>'
   else if(done)body+='<p class="summary">All 18 machines are in sync. You turned a single crank into a universe.<br>'+s.rounds+' runs · '+fmt(s.turns)+' turns · '+fmt(s.total)+' coins</p>'
+  if(!done&&scale>0){
+    const kind=scale===2?3:cycle(s)
+    const board=scale===2?s.cosmos:s.big
+    const modules=scale===2?s.universe.length:s.cores.length
+    const canPlay=modules>0&&!(s.phase==='universal'&&scale===1)
+    if(canPlay&&!(scale===1&&s.phase==='ascend'&&bigReady(s))){
+      body+='<p class="summary">'+board.built.length+' of '+limit(kind,modules)+' sockets filled · '+fmt(board.bank)+' '+systems[kind].resource+'</p>'
+      if(s.run)body+='<p class="caption">Finish the small run to start this machine.</p>'
+      else body+='<button id="upperRun" class="big red">'+icon('play')+(board.run?'Resume':scale===2?'Universal run':'Big run')+'</button>'
+    }
+  }
+  body+='<button id="practice" class="big practice">'+icon('play')+'Practice larger runs</button>'
   show(body)
+  $('practice').onclick=()=>launch(scale===2?3:Math.min(2,cycle(s)),true)
+  if($('upperRun'))$('upperRun').onclick=()=>launch(scale===2?3:cycle(s))
   document.querySelectorAll('[data-scale]').forEach(el=>el.onclick=()=>journey(+el.dataset.scale))
   if($('ascend'))$('ascend').onclick=compress
+}
+function launch(kind,demo=false){
+  if(!demo&&s.run){
+    notice('Finish this small run first.')
+    return
+  }
+  openSystem(s,kind,{demo,save,exit:progress=>{
+    if(demo){
+      const url=new URL(location.href)
+      if(url.searchParams.has('practice')){
+        url.searchParams.delete('practice')
+        history.replaceState(null,'',url.href)
+      }
+      return
+    }
+    if(progress&&kind===3&&finishUniverse(s)){
+      fx('compress');draw(s);refresh();save();journey(2)
+      return
+    }
+    if(hasEnded())draw(s)
+    refresh()
+    if(progress&&s.phase==='ascend'&&bigReady(s)&&kind!==3)return compress()
+    if(progress&&!hasEnded()){modal.close();return}
+    journey(kind===3?2:1)
+  }})
 }
 function compress(){
   const big=s.phase==='ascend'
   const choices=big?ascensions:relics
   const final=big&&cycle(s)===2
+  if(big&&!bigReady(s))return launch(cycle(s))
   show('<h2>'+(big?'Ascend':'Compress')+'</h2><h3>'+(big?greatNames[cycle(s)]:plans[chapter(s)][0])+' complete!</h3><p>'+
-    (final?'Choose the last power to bring the universal machine to life.':big?'The six modules become one permanent universal part. Choose a power for every future build.':'Choose a module for '+greatNames[cycle(s)]+'. It powers each new small machine until you ascend. Coins and upgrades reset.')+'</p>'+
+    (final?'Choose the last power for the final nine universal parts.':big?'The six modules become one permanent universal part. Choose a power for every future build.':'Choose a module for '+greatNames[cycle(s)]+'. It powers each new small machine until you ascend. Coins and upgrades reset.')+'</p>'+
     choices.map(([name,detail],i)=>'<button class="option" data-choice="'+i+'">'+svg('-63 -63 126 126',core(i)).replace('<svg ','<svg width="53" height="53" ')+'<span class="info"><strong>'+name+'</strong>'+detail+'</span></button>').join(''))
   document.querySelectorAll('[data-choice]').forEach(el=>el.onclick=async()=>{
     if(compressing)return
@@ -329,7 +393,7 @@ function compress(){
     document.body.classList.remove('shopping')
     if(!s.reduced)await $('machine').animate([{transform:'scale(1)'},{transform:'scale(.08) rotate(360deg)',opacity:.1}],{duration:750,easing:'ease-in'}).finished
     compressing=false;draw(s);refresh()
-    journey(big?2:1)
+    launch(big?3:cycle(s))
   })
 }
 window.addEventListener('pagehide',save)

@@ -1,16 +1,19 @@
 import {layoutOf,pixels} from './layout.js'
 import { chapter,partType,fmt } from './engine.js'
-import { overview,pedestal,device,core,link,icon } from './art.js'
+import {mapMachine} from './assembly.js'
+import { pedestal,device,core,link,icon } from './art.js'
 const $=id=>document.getElementById(id)
 const board=$('assembly'), svg=$('machine')
-let points, bounds, animate, marker, screen
+let points, bounds, animate, marker, screen, theme
 export function draw(s,installed){
-  if(s.phase==='complete'||s.phase==='ascend'){
+  if(['complete','ascend','universal'].includes(s.phase)){
     bounds=null
     svg.setAttribute('viewBox','-235 -240 470 470')
-    svg.innerHTML=overview(s,s.phase==='complete').replace('<svg ','<svg x="-215" y="-205" width="430" height="405" ')
+    svg.innerHTML=mapMachine(s,s.phase!=='ascend').replace('<svg ','<svg x="-215" y="-205" width="430" height="405" ')
+    animate=motion(svg)
     return
   }
+  theme=chapter(s)
   points=pixels(layoutOf(s))
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
   const cores=s.cores.slice(-8)
@@ -27,10 +30,10 @@ export function draw(s,installed){
   const axle='M'+standX+' '+(floor-113)+'V'+floor
   body+='<path stroke-width="34" d="'+axle+'"/><path stroke="#738f9e" stroke-width="23" d="'+axle+'"/>'
   for(const pt of points.slice(1)) {
-    body+=link(pt.x,pt.y,pt.parent.x,pt.parent.y,partType(pt.id)==='belt')
+    body+=link(pt.x,pt.y,pt.parent.x,pt.parent.y,partType(pt.id,chapter(s))==='belt')
   }
   for(const pt of [...points].reverse()) {
-    body+='<g transform="translate('+pt.x+' '+pt.y+')"><g class="'+(pt.id===installed?'snap':'')+'">'+device(partType(pt.id),chapter(s),pt.id)+'</g></g>'
+    body+='<g transform="translate('+pt.x+' '+pt.y+')"><g class="'+(pt.id===installed?'snap':'')+'">'+device(partType(pt.id,chapter(s)),chapter(s),pt.id)+'</g></g>'
   }
   if(cores.length){
     body+='<path stroke-width="24" d="M0 '+(floor+17)+'V'+bottom+'M0 '+(floor+23)+'H'+standX+'"/>'
@@ -44,8 +47,8 @@ export function draw(s,installed){
   animate=motion(svg)
   marker=null
   $('glow').hidden=true
-  frame(s)
   resize()
+  frame(s)
 }
 function resize(){
   if(!bounds)return
@@ -78,11 +81,12 @@ function mark(id) {
   marker=id
   const glow=$('glow')
   glow.hidden=id==null
-  if(id!=null){
+  if(id!=null&&screen){
     const [x,y]=locationOf(id)
     glow.style.left=x+'px'
     glow.style.top=y+'px'
-    glow.innerHTML=icon('bolt',34)
+    glow.innerHTML=icon(['bolt','drop','bolt','star','gauge','spark'][theme],34)
+    if(theme===1||theme===4)glow.insertAdjacentHTML('beforeend','<i class="hand"></i>')
   }
 }
 export function motion(svg){
@@ -93,8 +97,8 @@ export function motion(svg){
   const needles=Array.from(svg.querySelectorAll('.needle'))
   return (turns,speed)=>{
     const angle=51+turns*360
-    arm.setAttribute('transform','rotate('+angle+')')
-    knob.setAttribute('transform','translate(0 -94) rotate('+-angle+')')
+    arm?.setAttribute('transform','rotate('+angle+')')
+    knob?.setAttribute('transform','translate(0 -94) rotate('+-angle+')')
     for(const el of needles)el.setAttribute('transform','rotate('+Math.min(100,-70+32*speed)+')')
     for(const [el,ratio] of rotors)el.setAttribute('transform','rotate('+(angle*ratio%360)+')')
     for(const [el,k] of slides)el.setAttribute('transform','translate(0 '+(Math.sin(turns*Math.PI*2)*18*k)+')')
@@ -102,9 +106,18 @@ export function motion(svg){
   }
 }
 export function frame(s) {
+  if(!bounds){
+    if(!s.reduced)animate(performance.now()*.00022,.65)
+    return
+  }
   animate(s.angle,s.run?.speed||0)
   const id=s.run?.spark??null
   if(id!==marker)mark(id)
+  if(id!=null&&screen&&(theme===1||theme===4)){
+    const r=s.run,age=r.age||0
+    const fraction=theme===1?age/(age+r.next):age%1
+    $('glow').lastElementChild.style.transform='rotate('+360*fraction+'deg)'
+  }
 }
 function particle(id,text,cls='float'){
   const [x,y]=locationOf(id), el=document.createElement('span')

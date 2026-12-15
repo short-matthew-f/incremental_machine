@@ -1,12 +1,26 @@
 import { layoutOf, pixels, pitchX, pitchY, relocate, sockets } from './layout.js'
-import { chapter, count, partName, partType, buy, price, fmt } from './engine.js'
+import { fittings } from './catalog.js'
+import { systems } from './systems.js'
+import { chapter, count, plans, partName, partType, buy, price, fmt } from './engine.js'
 import { device, icon, link, svg } from './art.js'
 import { motion } from './scene.js'
 import { enable, sound } from './sound.js'
 
 const $=id=>document.getElementById(id)
 const bench=$('bench'), draft=$('draft')
-const kit=[['gear','Gear'],['belt','Belt'],['twin','Twins'],['press','Press'],['wheel','Wheel'],['pipe','Tank']]
+const basics=[['gear','Gear'],['belt','Belt'],['twin','Twins'],['press','Press'],['wheel','Wheel'],['pipe','Tank']]
+const kits=[{title:'Basics',parts:basics}]
+function addKits(name,list){
+  const n=Math.ceil(list.length/6)
+  for(let page=0;page<n;page++)kits.push({
+    title:name+' · '+(page+1)+'/'+n,parts:list.slice(page*6,page*6+6)
+  })
+}
+plans.forEach(([name,,...main],i)=>addKits(name,[
+  ...main.map((label,k)=>['special'+k,label,i]),
+  ...fittings[i].map(([label,type])=>[type,label,i])
+]))
+systems.forEach(sys=>addKits(sys.title,sys.parts.map(([label,,type])=>[type,label,0])))
 const freeKey='perfect-machine.bench.1'
 const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y
 const at=(x,y,markup,attrs='')=>'<g transform="translate('+x+' '+y+')" '+attrs+'>'+markup+'</g>'
@@ -21,6 +35,7 @@ export function openBench(s,mode,id,onDone){
   const free=mode==='free', install=mode==='install'
   const ch=free?0:chapter(s)
   const history=[]
+  let kit=basics
   let parts=layoutOf(s),selected=null,choice=0,pending=null,open=[],pointer=null
   let running=!s.reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   let turns=0,time=0,animation,raf,zoom=1,scale=1,panX=0,panY=0,focusX=0,focusY=0
@@ -31,8 +46,9 @@ export function openBench(s,mode,id,onDone){
       if(saved?.[0]?.type==='crank'&&saved.every(p=>p.type))parts=saved
     }catch{}
   }
-  const type=p=>free?p.type:partType(p.id)
-  const label=p=>free?kit.find(([kind])=>kind===p.type)?.[1]:partName(s,p.id)
+  const type=p=>free?p.type:partType(p.id,ch)
+  const label=p=>free?kits[p.page||0]?.parts.find(([kind])=>kind===p.type)?.[1]:partName(s,p.id)
+  const chosen=()=>({type:kit[choice][0],chapter:kit[choice][2]||0,page:+$('kitPage').value})
   const occupied=spot=>parts.find(p=>same(p,spot))
   const tick=()=>{enable();sound('buy',s.sound)}
   const saveFree=()=>{
@@ -45,10 +61,10 @@ export function openBench(s,mode,id,onDone){
     if(!w||!h)return
     const xs=parts.map(p=>p.x*pitchX), ys=parts.map(p=>p.y*pitchY)
     const x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys)
-    scale=Math.min(w/(x2-x1+pitchX*3.15),(h-54)/(y2-y1+pitchY*3.15),1.2)*zoom
+    scale=Math.min(w/(x2-x1+pitchX*3.15),(h-(free?98:54))/(y2-y1+pitchY*3.15),1.2)*zoom
     scale=Math.max(.008,scale)
     focusX=(x1+x2)/2+panX
-    focusY=(y1+y2)/2+panY+25/scale
+    focusY=(y1+y2)/2+panY+(free?4:25)/scale
     const view=[focusX-w/scale/2,focusY-h/scale/2,w/scale,h/scale]
     draft.setAttribute('viewBox',view.join(' '))
     const background=draft.querySelector('#paper')
@@ -81,7 +97,7 @@ export function openBench(s,mode,id,onDone){
     for(const p of [...items].reverse()){
       const cell=parts.find(item=>item.id===p.id)??pending
       const cls=cell===selected?'chosen':cell===pending?'pending':''
-      let art=device(type(p),ch,free&&p.id?1:p.id).replace(/id="(arm|knob)"/g,'')
+      let art=device(type(p),p.chapter??ch,free&&p.id?1:p.id).replace(/id="(arm|knob)"/g,'')
       if(p.id===added)art='<g class="snap">'+art+'</g>'
       const name=p.id?label(cell):'Crank'
       const attrs='data-cell="'+cell.x+','+cell.y+'" class="'+cls+'" aria-label="'+name+'"'+(p.id&&!install?' tabindex="0" role="button"':'')
@@ -122,7 +138,7 @@ export function openBench(s,mode,id,onDone){
       render()
     } else if(free){
       const slot=open.find(p=>same(p,spot))
-      if(slot)update([...parts,{...slot,type:kit[choice][0]}],slot.id)
+      if(slot)update([...parts,{...slot,...chosen()}],slot.id)
     }
   }
   // Use the same cell hit test for a finger, a mouse and drags from the parts tray.
@@ -153,9 +169,9 @@ export function openBench(s,mode,id,onDone){
       if(source?.id&&!install){selected=source;render()}
       else if(!pointer.fromTray&&!open.some(p=>same(p,pointer.start))&&zoom>1)pointer.pan=true
       if(!pointer.pan&&(selected||pointer.fromTray||install)){
-        const part=selected??(free?{id:1,type:kit[choice][0]}:{id})
+        const part=selected??(free?{id:1,...chosen()}:{id})
         const ghost=$('ghost')
-        ghost.innerHTML=svg('-100 -100 200 200',device(type(part),ch,free?1:part.id))
+        ghost.innerHTML=svg('-100 -100 200 200',device(type(part),part.chapter??ch,free?1:part.id))
         ghost.style.width=Math.max(50,Math.min(116,scale*pitchX))+'px'
         ghost.hidden=false
       }
@@ -196,7 +212,16 @@ export function openBench(s,mode,id,onDone){
   $('benchTitle').textContent=free?'Free build':install?partName(s,id):'Rearrange'
   $('tray').hidden=!free
   $('actions').hidden=free
-  $('tray').innerHTML=free?kit.map(([kind,name],i)=>'<button data-kit="'+i+'">'+svg('-96 -96 192 192',device(kind,0,1))+name+'</button>').join(''):''
+  $('kitPage').hidden=!free
+  if(free){
+    $('kitPage').innerHTML=kits.map((k,i)=>'<option value="'+i+'">'+k.title+'</option>').join('')
+    const fillKit=()=>{
+      kit=kits[+$('kitPage').value].parts
+      $('tray').innerHTML=kit.map(([kind,name,theme],i)=>'<button data-kit="'+i+'">'+svg('-96 -96 192 192',device(kind,theme||0,1))+'<span>'+name+'</span></button>').join('')
+    }
+    $('kitPage').onchange=()=>{fillKit();tool(0)}
+    fillKit()
+  }
   $('confirm').innerHTML=install?'Install <span>'+icon('coin',21)+fmt(price(s,'part',id))+'</span>':icon('check')+'Save layout'
   $('back').onclick=$('cancel').onclick=()=>bench.close()
   $('confirm').onclick=()=>{

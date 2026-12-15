@@ -1,3 +1,5 @@
+import {finishUniverse,restoreSystems,sparkFactor} from '../game/engine.js'
+import {systems,emptySystem,cost,options,fitPart,startSystem,systemInput,systemStep,gap} from '../game/systems.js'
 import {layoutOf, relocate, sockets} from '../game/layout.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -50,10 +52,10 @@ test('every line can be built first, with a single crown at the end',()=>{
 })
 test('build all 18 machines, ascend three times and stop',()=>{
   const s=fresh()
-  let seconds=0
+  let seconds=0,largeRuns=0
   for(let big=0;big<greatNames.length;big++){
     for(let small=0;small<plans.length;small++){
-      const sim=simulate(s.cores,1,true,s.universe)
+      const sim=simulate(s.cores,1,true,s.universe,s.big,s.cosmos)
       assert.equal(sim.s.parts.length,count)
       assert(sim.dead<10)
       seconds+=sim.time
@@ -61,6 +63,9 @@ test('build all 18 machines, ascend three times and stop',()=>{
       assert(nextBuild(s,small%3))
       assert.equal(s.cores.length,small+1)
       assert.equal(s.universe.length,big)
+      if(small===5)assert(!ascend(s,big))
+      largeRuns+=buildSystem(big,s.big,s.cores)
+      assert.equal(s.big.built.length,3*(small+1))
       if(small<5){
         assert.equal(s.parts.length,1)
         assert.equal(s.coins,0)
@@ -72,7 +77,14 @@ test('build all 18 machines, ascend three times and stop',()=>{
     assert(!ascend(s,big))
     assert.equal(s.universe.length,big+1)
     if(big<2)assert.equal(s.cores.length,0)
+    else assert.equal(s.phase,'universal')
+    assert(!finishUniverse(s))
+    largeRuns+=buildSystem(3,s.cosmos,s.universe.map(x=>x.power))
+    assert.equal(s.cosmos.built.length,9*(big+1))
   }
+  assert(finishUniverse(s))
+  assert(!finishUniverse(s))
+  console.log('Larger runs',largeRuns)
   console.log('Simulated active hours', (seconds/3600).toFixed(1))
   assert.equal(s.phase,'complete')
   start(s);assert.equal(s.run,null)
@@ -131,4 +143,63 @@ test('all hand-placed parts compress, with placement preference retained on the 
   assert(nextBuild(s,2))
   assert.equal(s.manual,true)
   assert.deepEqual(layoutOf(s),[{id:0,x:0,y:0}])
+})
+
+function buildSystem(kind,board,source){
+  let runs=0
+  while(options(kind,board,source.length).length){
+    if(board.bank>=cost(kind,board)){
+      assert(fitPart(kind,board,source.length,options(kind,board,source.length)[0]))
+      continue
+    }
+    assert(++runs<40)
+    startSystem(kind,board,source)
+    while(board.run){
+      const r=board.run,p=r.targets[0]
+      if(p&&(kind!==2||gap(p.angle,r.angle)<.12))systemInput(kind,r,p.x,p.y,true)
+      systemStep(kind,board,.04,()=>.45)
+    }
+    assert(board.last.hits>0)
+  }
+  return runs
+}
+test('all large machine recipes are distinct and respect the socket limit',()=>{
+  assert.equal(new Set(systems.flatMap(sys=>sys.parts.map(p=>p[0]))).size,81)
+  for(let kind=0;kind<4;kind++){
+    const board=emptySystem()
+    assert(!fitPart(kind,board,1,0))
+    board.bank=200
+    assert(!fitPart(kind,board,0,0))
+    assert(fitPart(kind,board,1,1))
+    assert(!fitPart(kind,board,1,1))
+    assert(!fitPart(kind,board,1,10))
+    startSystem(kind,board,[2])
+    assert(!fitPart(kind,board,1,0))
+    systemStep(kind,board,.04)
+    const copy=JSON.parse(JSON.stringify(board))
+    systemStep(kind,copy,.04);systemStep(kind,board,.04)
+    assert.deepEqual(copy,board)
+  }
+})
+test('older saves gain empty systems without losing progress or an earned ending',()=>{
+  for(const phase of ['ready','ascend','complete']){
+    const s={phase,coins:1234,parts:[0,1,2]}
+    restoreSystems(s)
+    assert.equal(s.coins,1234)
+    assert.equal(s.phase,phase)
+    assert.deepEqual(s.big,emptySystem())
+    assert.deepEqual(s.cosmos,emptySystem())
+  }
+})
+test('steam rewards timing and an electrical relay chains three taps',()=>{
+  const s=fresh([0])
+  s.parts=[0,1,2];start(s)
+  const a=stats(s)
+  s.run.age=a.window*.6
+  assert.equal(sparkFactor(s.run,a),3)
+  s.cores.push(0)
+  const electric=stats(s)
+  s.run.spark=0
+  for(let i=0;i<3;i++)assert(hit(s,electric)>0)
+  assert.equal(s.run.spark,null)
 })

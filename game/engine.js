@@ -1,3 +1,5 @@
+import {emptySystem,systems} from './systems.js'
+import {fittings,hints} from './catalog.js'
 import {addPart} from './layout.js'
 // A turn is the common clock for production, animation and every attached device.
 export const plans = [
@@ -65,14 +67,32 @@ export const conditions = [
 export const condition = s => cycle(s) ? (chapter(s)+cycle(s)-1)%conditions.length : -1
 const devices = ['crank','gear','belt','gear','special0','gear','special1','twin','special2','belt','wheel','special3','press','special0','pipe','twin','special1','wheel','special2','belt','press','special3','gear','special0','press','special1','twin','special2','press','special3','twin','special0','special1','special2','special3','wheel',
   'twin','special1','press','special2','belt','special3','wheel','special0','gear','special2','twin','special1','special3','wheel','pipe','special2','special1','twin','special0','special3','wheel','special1','special0','special3','crown']
-export const partType = i => devices[i]
-export const partName = (s,i) => baseParts[i]?.startsWith('s') ? plans[chapter(s)][2 + Number(baseParts[i][1])] : baseParts[i]
+const specials=devices.flatMap((v,i)=>v.startsWith('special')?[i]:[])
+export const fitting=id=>specials.indexOf(id)%12
+export const partType = (id,ch=0) => fitting(id)>=4 ? fittings[ch][fitting(id)-4][1] : fitting(id)>=0?'special'+fitting(id):devices[id]
+export function partName(s,id){
+  const n=fitting(id), ch=chapter(s)
+  if(n<0)return baseParts[id]
+  const name=n<4?plans[ch][n+2]:fittings[ch][n-4][0]
+  return name+['',' II',' III'][Math.floor(specials.indexOf(id)/12)]
+}
+export function restoreSystems(s){
+  s.big??=emptySystem()
+  s.cosmos??=emptySystem()
+  return s
+}
+export const bigReady=s=>s.big.built.length===systems[cycle(s)].parts.length
+export function finishUniverse(s){
+  if(s.phase!=='universal'||s.cosmos.built.length!==systems[3].parts.length||s.cosmos.run)return false
+  s.phase='complete'
+  return true
+}
 export function fresh(cores=[]) {
-  return {cores, layout:null, manual:false, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
+  return {cores, big:emptySystem(), cosmos:emptySystem(), layout:null, manual:false, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
 }
 function resetSmall(s,cores){
-  const {sound,reduced,rounds,total,turns,universe,manual}=s
-  Object.assign(s,fresh(cores),{sound,reduced,rounds,total,turns,universe,manual,last:null})
+  const {sound,reduced,rounds,total,turns,universe,manual,big,cosmos}=s
+  Object.assign(s,fresh(cores),{sound,reduced,rounds,total,turns,universe,manual,big,cosmos,last:null})
 }
 export function nextBuild(s, choice) {
   if (s.phase!=='shop' || s.parts.length !== count || !relics[choice]) return false
@@ -84,10 +104,10 @@ export function nextBuild(s, choice) {
   return true
 }
 export function ascend(s,choice) {
-  if(s.phase!=='ascend'||!ascensions[choice]||s.universe.length>=greatNames.length)return false
-  s.universe.push({cores:s.cores,power:choice})
-  if(s.universe.length===greatNames.length) s.phase='complete'
-  else resetSmall(s,[])
+  if(s.phase!=='ascend'||!bigReady(s)||s.big.run||!ascensions[choice]||s.universe.length>=greatNames.length)return false
+  s.universe.push({cores:s.cores,power:choice,assembly:s.big})
+  if(s.universe.length===greatNames.length) s.phase='universal'
+  else { s.big=emptySystem();resetSmall(s,[]) }
   return true
 }
 export function available(s) {
@@ -132,14 +152,16 @@ export function stats(s) {
   const t=s.levels, n=s.parts.length, ch=chapter(s), rule=condition(s)
   const cores=i=>s.cores.reduce((sum,c)=>sum+(c===i?1:0),0)
   const powers=i=>s.universe.filter(u=>u.power===i).length
-  const units=i=>s.parts.filter(id=>devices[id]==='special'+i).length
+  const units=i=>s.parts.filter(id=>fitting(id)%4===i).length
+  const extra=i=>s.parts.filter(id=>fitting(id)===i).length
+  const multi=(1+(s.big?.built.length||0)*.025)*(1+(s.cosmos?.built.length||0)*.04)
   const speed=(1.3**t[21])*(1.2**t[11])*(1+units(0)*.08)
   return {
     duration:(12 + 2*t[1]+5*cores(2)+8*powers(2)+units(2)+1.5*t[16])*(rule===1 ? .8 : 1),
-    power:base(s)*escalation(n)*(1+.35*t[2])*(1.18**t[7])*(1+.5*t[13])*(1+.15*units(1))*1.5**cores(1)*2**powers(1)*1.35**t[15]*2**t[22],
-    manual:(1+.22*t[0])*speed*(rule===0 ? .65 : 1), auto:(.25*t[5]+.7*cores(0)+powers(0))*speed*(1+.2*t[14]),
-    coast:(.25+.45*t[3])*(rule===4 ? .5 : 1), links:Math.min(n,2+t[4]+2*cores(2)+units(3)+2*t[17]),
-    spark:(1+.4*t[6])*1.5**t[20]*2**powers(2), critValue:2+t[19], crit:.12*t[8], interval:5*.91**t[9], boost:(1+.6*t[10])*(rule===5 ? .5 : 1), turbo:1.65+.1*t[18],rule, echo:.25*t[12], ch
+    power:multi*base(s)*escalation(n)*(1+.35*t[2])*(1.18**t[7])*(1+.5*t[13])*(1+.15*units(1))*1.5**cores(1)*2**powers(1)*1.35**t[15]*2**t[22],
+    manual:(1+.22*t[0]+.05*extra(4))*speed*(rule===0 ? .65 : 1), auto:(.05*extra(6)+.25*t[5]+.7*cores(0)+powers(0))*speed*(1+.2*t[14]),
+    coast:(.25+.45*t[3]+.3*extra(11))*(rule===4 ? .5 : 1), links:Math.min(n,2+t[4]+2*cores(2)+units(3)+2*t[17]),
+    window:(rule===2?1.65:3.2)+.35*extra(8), spark:(1+.4*t[6]+.12*extra(7))*1.5**t[20]*2**powers(2), critValue:2+t[19], crit:.12*t[8]+.04*extra(5), interval:5*.91**t[9], boost:(1+.6*t[10]+.25*extra(9))*(rule===5 ? .5 : 1), turbo:1.65+.1*t[18],rule, echo:.25*t[12]+.05*extra(10), ch
   }
 }
 export function start(s) {
@@ -153,14 +175,21 @@ function pay(s,amount) {
   s.coins+=amount
   s.total+=amount
 }
-export const effects = [
-  'Every 8th turn powers a double stamp.',
-  'Steam builds as you spin. Reach full pressure for double output.',
-  'Each spark charges the grid for +25% output this run.',
-  'Solar flares triple production for two seconds every eight seconds.',
-  'Each spark winds the clock back by one second, up to six times.',
-  'Every 5th turn echoes the entire chain at full power.'
-]
+export const effects=hints
+export function sparkFactor(r,a){
+  const age=r.age||0
+  if(a.ch===1&&age>=a.window*.52)return 3
+  if(a.ch===3&&r.time%8>=6)return 3
+  if(a.ch===4&&Math.abs(age%1-.5)<.2)return 2
+  if(a.ch===5&&r.volley===1)return 2
+  return 1
+}
+function light(s,a,random,previous=null){
+  const r=s.run, candidates=s.parts.filter(id=>id!==previous)
+  r.spark=candidates[Math.floor(random()*candidates.length)]
+  r.age=0
+  r.next=r.volley?Math.min(a.window,1.6):a.window
+}
 export function hit(s,a,random=Math.random) {
   const r=s.run
   if (!r || r.spark===null) return 0
@@ -168,10 +197,17 @@ export function hit(s,a,random=Math.random) {
   r.combo++
   r.best=Math.max(r.best,r.combo)
   r.boost=a.boost
-  r.spark=null
-  r.next=a.interval
+  const factor=sparkFactor(r,a)
+  const previous=r.spark
+  const repeats=a.ch===2?2:a.ch===5?1:0
+  if((r.volley||0)<repeats){
+    r.volley=(r.volley||0)+1
+    light(s,a,random,previous)
+  }else{
+    r.spark=null;r.volley=0;r.next=a.interval
+  }
   if(a.ch===4 && r.hits<=6) r.left=Math.min(a.duration,r.left+1)
-  const amount=a.power*a.links*a.spark*(random()<a.echo?2:1)*(1+.2*(r.combo-1))
+  const amount=factor*a.power*a.links*a.spark*(1+Math.floor(a.echo)+(random()<a.echo%1?1:0))*(1+.2*(r.combo-1))
   pay(s,amount)
   return amount
 }
@@ -203,13 +239,19 @@ export function step(s,a,dt,input,random=Math.random) {
   }
   pay(s,gain)
   if(s.parts.length>=3){
+    if(r.spark!==null){
+      const old=r.age||0
+      r.age=old+dt
+      if(a.ch===3&&Math.floor(old)!==Math.floor(r.age)){
+        r.spark=s.parts[(s.parts.indexOf(r.spark)+1)%s.parts.length]
+      }
+    }
     r.next-=dt
     if(r.next<=0){
       if(r.spark===null) {
-        r.spark=s.parts[Math.floor(random()*s.parts.length)]
-        r.next=a.rule===2?1.65:3.2
+        light(s,a,random)
       } else {
-        r.spark=null; r.combo=0; r.next=a.interval*.5
+        r.spark=null; r.combo=0; r.volley=0; r.next=a.interval*.5
       }
     }
   }

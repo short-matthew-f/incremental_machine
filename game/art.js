@@ -112,6 +112,7 @@ export function device(type,ch,i) {
   const dir=i<=2?-.5:(i%2?1:-1)*(i%4+1)*.23
   if(type.startsWith('special')) return special(ch,Number(type.at(-1)),palette[ch][0],Math.sign(dir))
   switch(type){
+    case 'gear':return spin(gear(i===1?gold:color,86,16),dir)
     case 'crank':return crank(ch)
     case 'belt':return spin(gear(gold,83,17),dir)+spin(wheel(metal),dir)
     case 'wheel':return spin(wheel(color),dir)
@@ -119,7 +120,7 @@ export function device(type,ch,i) {
     case 'twin':return g(spin(gear(color,50,12),dir),'translate(-28 -30)')+g(spin(gear(gold,43,10),-dir*1.2),'translate(32 30)')
     case 'press':return press(color)
     case 'crown':return spin(gear(gold,86,18),dir)+spin(cog(41,8,red)+c(0,0,23,light),-dir)
-    default:return spin(gear(i===1?gold:color,86,16),dir)
+    default:return instrument(type,color,dir)
   }
 }
 export function link(x,y,u,v,belt) {
@@ -154,4 +155,69 @@ export function overview(s,universal=false){
     body+=g(part===undefined?socket:filled,'translate('+x+' '+y+')')
   })
   return svg('-215 -205 430 405',body)
+}
+
+// Instruments are centred on the same axle as the original mechanical parts.
+// Data attributes give both the workbench and larger assembly views their motion.
+export function instrument(kind,color=gold,v=.5){
+  const blue='#74e8fa', purple='#ae90fa', white='#fff6d7'
+  const foot=rect(-65,48,130,22,7,metal,5)+bolt(-51,59)+bolt(51,59)
+  const shaft=tube('M0 50V-36',18)
+  const glass=c(0,0,65,color,5)+c(0,0,53,'#244865',4)
+  const gem=p('M0 -68L45 -27L28 31L0 67L-38 26L-46 -32Z',purple,5)+p('M0 -68L-12 -16L45 -27L6 12L0 67L-12 -16L-46 -32Z',blue,3)
+  const star=(x,y,r,f)=>g(p('M0 -24L7 -7L24 0L7 7L0 24L-7 7L-24 0L-7 -7Z',f,2),'translate('+x+' '+y+') scale('+r/24+')')
+  const planet=(r,f)=>c(0,0,r,f,5)+p('M'+(-r*.75)+' -3Q'+(-r*.65)+' '+(-r*.67)+' 0 '+(-r*.75),'none',6,light)
+  const lens=c(0,0,43,metal,4)+c(0,0,34,blue,4)+p('M-23 -4Q-19 -21 -4 -22','none',8,white)
+  const band=repeat(6,i=>rect(-51,-48+i*17,102,13,5,i%2?gold:color,3))
+  const vanes=repeat(6,i=>g(p('M0 0Q-45 -21 -12 -66Q24 -62 0 0Z',i%2?color:gold,4),'rotate('+i*60+')'))
+  const arcs=repeat(3,i=>g(p('M-58 0A58 27 0 1 0 58 0A58 27 0 1 0 -58 0','none',6,[blue,gold,purple][i]),'rotate('+i*60+')'))
+  const lensStand=foot+shaft+bolt(0,7,11)
+  switch(kind){
+    case 'fan':return glass+spin(vanes+bolt(0,0,13),v)
+    case 'coil':return foot+shaft+rect(-36,-61,72,122,8,metal,5)+band
+    case 'spring':return rect(-45,-65,90,17,4,color)+foot+piston(p('M0 -50L-42 -31L42 -14L-42 3L42 20L0 50','none',16)+p('M0 -50L-42 -31L42 -14L-42 3L42 20L0 50','none',8,gold),.45)
+    case 'magnet':return g(p('M-39 -51V11A39 39 0 0 0 39 11V-51','none',39)+p('M-39 -51V11A39 39 0 0 0 39 11V-51','none',30,red)+rect(-56,-67,34,32,4,metal)+rect(22,-67,34,32,4,metal)+piston(star(0,-26,18,gold),.65),'rotate(25)')
+    case 'cell':return foot+rect(-62,-50,124,105,10,color,5)+rect(-44,-66,26,17,4,metal)+rect(18,-66,26,17,4,red)+g(p(glyphs.bolt,light,2),'scale(3.25) translate(-12 -12)')
+    case 'bridge':return rect(-68,-60,136,120,14,metal,6)+repeat(3,i=>g(rect(-12,-42,24,84,7,ink)+piston(c(0,0,16,[red,gold,blue][i]),i%2?-1:1),'translate('+(i-1)*40+' 0)'))
+    case 'fork':return foot+shaft+p('M-43 -70V-13Q0 25 43 -13V-70','none',22)+p('M-43 -70V-13Q0 25 43 -13V-70','none',14,gold)+piston(star(0,-37,23,blue))
+    case 'valve':return tube('M-70 40H70',38)+shaft+g(spin(wheel(red),v),'translate(0 -24) scale(.72)')
+    case 'bellows':return foot+rect(-46,-51,92,105,6,red)+piston(band+rect(-62,-64,124,17,6,metal),.6)
+    case 'furnace':return rect(-62,-64,124,130,18,color,5)+rect(-48,-44,96,93,32,ink)+piston(g(p(glyphs.fire,red,1)+g(p(glyphs.fire,gold,0),'translate(6 10) scale(.5)'),'scale(3.4) translate(-12 -12)'),.45)+foot
+    case 'scale':return foot+shaft+g(p('M-67 0H67','none',14)+bolt(0,0,15)+c(-59,0,16,gold)+c(59,0,16,red),'rotate(-20)')+piston(rect(-75,-65,32,34,6,metal),.7)
+    case 'vault':return rect(-65,-65,130,130,16,metal,6)+rect(-53,-53,106,106,11,color,4)+g(spin(wheel(gold),v),'scale(.57)')+bolt(-42,0)
+    case 'hammer':return foot+piston(g(rect(-8,-43,16,97,6,gold)+rect(-41,-57,82,35,5,metal,5),'rotate(43)'),.85)
+    case 'bell':return piston(c(0,37,18,red))+p('M-66 33Q-41 15 -43 -10Q-43 -54 0 -55Q43 -54 43 -10Q41 15 66 33Z',gold,5)+rect(-70,30,140,18,7,color)+bolt(0,-58,10)+p('M-26 -10Q-26 -33 -9 -37','none',8,light)
+    case 'drum':return shaft+rect(-61,-50,122,98,24,metal,4)+piston(repeat(4,i=>rect(-43,-34+20*i,86,12,5,i%2?gold:color)),.45)+foot
+    case 'pipes':return foot+repeat(4,i=>g(rect(-13,-58+14*i,26,112-14*i,6,i%2?metal:gold)+rect(-16,-67+14*i,32,16,3,color),'translate('+(i*33-49)+' 0)'))
+    case 'ring':return spin(cog(76,16,color,5)+c(0,0,50,ink)+arcs,v)
+    case 'meter':return g(gauge(),'scale(2.8)')
+    case 'dial':return glass+repeat(12,i=>g(p('M0 -44V-37','none',5,white),'rotate('+i*30+')'))+spin(p('M0 -34V0H24','none',7,gold)+bolt(0,0,9),v)
+    case 'pendulum':return rect(-65,-65,130,19,7,metal)+piston(rect(-8,-52,16,88,4,gold)+planet(29,color)+g(gear(gold,34,11),'translate(0 33)'),.55)
+    case 'lens':return glass+spin(lens,v)
+    case 'scope':return foot+shaft+g(rect(-62,-23,112,46,7,color,5)+rect(24,-33,38,66,7,gold)+rect(55,-40,17,80,4,blue)+bolt(0,0,13),'rotate(-32)')
+    case 'mirror':return lensStand+g(rect(-58,-40,116,80,9,metal,5)+rect(-48,-30,96,60,5,blue)+p('M-37 2L-17 -19M-35 19L2 -18','none',9,white),'translate(0 -12) rotate(-23)')
+    case 'gyroscope':return spin(arcs,v)+planet(17,gold)
+    case 'iris':return glass+spin(repeat(8,i=>g(p('M0 -51L26 -43L12 -8L-8 -14Z',i%2?metal:color),'rotate('+45*i+')')),v)
+    case 'beacon':return foot+rect(-42,-45,84,101,37,red,5)+piston(star(0,0,23,light),.6)+p('M0 -58V-76M-42 -42L-60 -59M42 -42L60 -59','none',8,gold)
+    case 'dish':return lensStand+g(p('M-65 -20Q0 74 65 -20Z',metal,5)+p('M-40 -20L0 -58L40 -20','none',5)+c(0,-58,10,red),'rotate(35)')
+    case 'prism':return p('M0 -69L72 52H-72Z',blue,5)+p('M0 -69L-12 30L72 52L0 -69',purple,4)+p('M-72 52L-12 30','none',4)+star(-23,21,18,white)
+    case 'crystal':return piston(gem,.55)+star(32,-36,24,light)
+    case 'book':return p('M-68 -52Q-22 -65 0 -39Q22 -65 68 -52V51Q22 38 0 61Q-22 38 -68 51Z',white,5)+p('M0 -38V57','none',6)+star(32,-9,23,gold)+p('M-54 -23H-14M-54 -2H-14M-54 19H-14','none',6)
+    case 'moon':return c(0,0,65,metal,5)+c(9,-11,44,'#39557c')+spin(star(18,-14,23,light),v)+c(-34,28,10,'#7198ab')
+    case 'glass':return p('M-48 -64Q-50 -20 0 0Q50 -20 48 -64ZM-48 64Q-50 20 0 0Q50 20 48 64Z',blue,5)+p('M-34 53L0 15L34 53ZM-25 -32H25L0 -7Z',gold)+rect(-63,-70,126,16,5,metal)+rect(-63,54,126,16,5,metal)
+    case 'portal':return spin(arcs,v)+spin(gear(purple,42,13),-v)+star(0,0,22,light)
+    case 'well':return spin(repeat(4,i=>c(0,10*i-22,61-11*i,i%2?purple:blue)),v)+c(0,10,18,ink)
+    case 'binary':return spin(g(planet(36,gold),'translate(32 0)')+g(planet(29,blue),'translate(-38 0)'),v)
+    case 'sail':return p('M0 -71L65 0L0 71L-65 0Z',light,5)+p('M0 -71V71M-65 0H65','none',5)+c(0,0,12,metal)
+    case 'satellite':return g(rect(-74,-29,148,58,6,blue,5)+repeat(6,i=>p('M'+(-60+i*24)+' -25v50','none',3))+rect(-22,-45,44,90,7,metal)+c(0,0,16,gold),'rotate(-27)')
+    case 'nebula':return spin(repeat(5,i=>g(c(0,-34,32,i%2?purple:blue),'rotate('+72*i+')')),v)+star(0,0,37,gold)
+    case 'jet':return g(p('M-58 -25L0 -39L0 39L-58 25Z',metal,5)+p('M0 -23L76 0L0 23Z',blue,5)+star(11,0,25,white),'rotate(35)')
+    case 'sun':return spin(cog(77,14,gold,4),v)+planet(46,'#ff8743')
+    case 'anchor':return p('M0 -40V55M-59 8Q0 96 59 8M-33 -13H33','none',15)+p('M0 -40V55M-59 8Q0 96 59 8M-33 -13H33','none',8,metal)+c(0,-45,19,gold)
+    case 'blackhole':return c(0,0,56,ink,4)+spin(p('M-73 17Q44 59 73 -18Q-20 15 -73 17Z',gold,4),v)
+    case 'galaxy':return spin(repeat(4,i=>g(p('M0 0Q-38 -61 21 -69Q-6 -44 0 0Z',i%2?blue:purple),'rotate('+90*i+')')),v)+star(0,0,23,light)
+    case 'swarm':return planet(40,gold)+spin(repeat(9,i=>g(rect(-11,-68,22,14,3,blue),'rotate('+40*i+')')),v)
+    case 'fold':return spin(repeat(5,i=>g(rect(-43,-43,86,86,6,'none',6).replace('<rect','<rect stroke="'+(i%2?purple:blue)+'"'),'rotate('+18*i+')')),v)
+    default:return spin(gear(color,74,15),v)
+  }
 }

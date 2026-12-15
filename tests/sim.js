@@ -1,7 +1,9 @@
 import {fresh, stats, tunes, available, price, start, finish, hit, step, buy, count} from '../game/engine.js'
-export function simulate(cores,input=1,sparks=true,universe=[]){
+export function simulate(cores,input=1,sparks=true,universe=[],big,cosmos){
  const s=fresh(cores)
  s.universe=universe
+ if(big)s.big=big
+ if(cosmos)s.cosmos=cosmos
  let time=0,dead=0,streak=0,log=[],seed=89
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
  while (s.parts.length<count && s.rounds<1500) {
