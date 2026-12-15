@@ -24,6 +24,7 @@ const glyphs={
   play:'M6 3L21 12L6 21Z', pause:'M5 4H10V20H5ZM15 4H20V20H15Z',
   close:'M5 5L19 19M19 5L5 19', check:'M3 13L9 19L21 5',
   wrench:'M21 6A6 6 0 0 1 14 14L7 21A3 3 0 0 1 3 17L10 10A6 6 0 0 1 18 3L14 7L17 10Z',
+  resonance:'M2 10V14M6 6V18M10 2V22M14 8V16M18 4V20M22 10V14',
   sound:'M3 9H7L13 4V20L7 15H3ZM16 8Q20 12 16 16M19 4Q26 12 19 20',
   mute:'M3 9H7L13 4V20L7 15H3ZM17 9L22 15M17 15L22 9',
   rotate:'M20 9A8.5 8.5 0 1 0 20 16M20 3V9H14',
@@ -55,6 +56,10 @@ export function crank(ch=0) {
   const [paint,shade,dark]=palette[ch]
   const foot=rect(-91,85,182,22,6,dark,4)+rect(-83,77,166,19,6,paint,4)+p('M-72 82H68','none',3,'#d1ffe9')+rect(-63,93,126,9,2,ink,0)
   const exhaust=g(tube('M0 7V-28Q0 -42 14 -42H20',13)+rect(15,-54,11,24,2,metal)+rect(-12,-14,24,10,2,metal),'translate(57 -39)')
+  const sleeve=g(rect(-16,-5,32,87,8,dark,4)+rect(-13,0,26,79,6,metal)+rect(-8,6,16,66,6,ink)+
+    piston(rect(-6,20,12,43,3,gold)+rect(-15,32,30,15,3,red),.65)+
+    rect(-18,-3,36,15,3,paint)+rect(-18,67,36,15,3,paint)+bolt(0,4)+bolt(0,75),'translate(91 -4)')
+  const vents=repeat(3,i=>g(p('M-6 0H7','none',4,dark)+p('M-5 3H7','none',1.7,'#fffbd1'),'translate(-67 '+(24+i*8)+')'))
   const shell=foot+exhaust+tube('M-43 63H-81Q-101 63 -101 43V31Q-101 10 -77 10H-66',12,'#ea9a40')+
     tube('M47 69H78Q98 69 98 46V4Q98 -12 78 -12H68',13)+rect(86,19,24,13,3,metal)+
     tube('M-43 -36V-73',15)+g(gauge(),'translate(-52 -76)')+
@@ -72,13 +77,15 @@ export function crank(ch=0) {
     p('M-15 0L-11 -88Q0 -106 11 -88L15 0A15 15 0 0 1 -15 0Z',gold,3)+p('M-8 -19L-6 -70','none',4,light)+p('M7 -20L6 -65','none',3,'#dd7f27')+
     c(0,0,11,'#fff2b0',2.8)+bolt(0,0,7)+c(0,-88,17,metal,4)+c(0,-91,11,ink)
   const knob=c(0,5,24,'#9e2f31',4)+c(0,0,24,'#cf3639',4)+c(0,-4,21,red,0)+p('M-17 -7Q-14 -17 -3 -18','none',5,'#ffc491')+c(6,-17,2.6,'#ffd7ab',0)+p('M12 12Q16 9 17 4','none',3,'#f44639')
-  return shell+g(bar+g(knob,'translate(0 -94) rotate(-51)','id="knob" data-knob=""'),'rotate(51)','id="arm" data-arm=""')
+  const brass=repeat(3,i=>g(p('M-15 -40Q0 -47 15 -40','none',4,'#ffbc42'),'rotate('+120*i+')'))
+  const iris=spin(brass,-.5)
+  return shell+sleeve+vents+iris+g(g(p('M0 0V-86','none',19,'#0b1923')+c(0,-88,23,'#10212c',0),'translate(4 6)','opacity=".48"')+bar+g(knob,'translate(0 -94) rotate(-51)','id="knob" data-knob=""'),'rotate(51)','id="arm" data-arm=""')
 }
 function gear(color,r=82,n=16,spokes=6){
-  return g(cog(80,n,ink,5)+g(cog(79,n,color,3)+c(0,0,60,'none',2.5)+c(0,0,51,'#294555',4)+
+  return g(g(cog(80,n,'#674330',5),'translate(0 3)')+g(cog(79,n,color,3)+c(0,0,60,'none',2.5)+c(0,0,51,'#294555',4)+
     repeat(spokes,i=>g(p('M-9 -51L-6 -17H6L9 -51',color,3),'rotate('+360*i/spokes+')'))+
     repeat(n,i=>g(p('M-5 -74H5','none',2.5,'#fff2bc'),'rotate('+360*i/n+')'))+
-    c(0,0,23,color,3)+c(0,0,15,metal,3)+bolt(0,0,9),'translate(0 -3)'), 'scale('+r/80+')')
+    c(0,3,24,ink,3)+c(0,0,23,color,3)+p('M-19 -5A20 20 0 0 1 13 -15','none',3,light)+c(0,0,15,metal,3)+bolt(0,0,9),'translate(0 -3)'), 'scale('+r/80+')')
 }
 const spin=(body,v=1)=>g(body,'',`data-spin="${v}"`)
 const piston=(body,scale=1)=>g(body,'',`data-piston="${scale}"`)
@@ -88,7 +95,8 @@ function wheel(fill){
 function press(color){
   return rect(-60,-60,120,126,12,metal,5)+rect(-46,-54,92,108,4,ink)+rect(-64,-68,128,26,5,color,5)+
     piston(rect(-13,-46,26,54,4,metal)+rect(-35,-4,70,22,3,gold,4)+p('M-27 13L-16 2M-3 13L8 2M21 13L29 2','none',7))+
-    rect(-50,40,100,26,5,color)+bolt(-49,-55)+bolt(49,-55)+bolt(-42,53)+bolt(42,53)
+    rect(-50,38,100,28,5,color)+bolt(-49,-55)+bolt(49,-55)+bolt(-42,53)+bolt(42,53)+
+    g([-1,1].map(d=>g(p('M27 35L49 24M39 34L71 34M42 39L59 46','none',4,'#ffb832')+c(61,19,3,'#fff299',0),'scale('+d+' 1)')).join(''),'','data-impact="" opacity="0"')
 }
 function tank(fill){
   return tube('M-43 18Q-77 18 -77 -22Q-77 -45 -40 -45H21Q77 -45 77 8V29Q77 48 38 48')+
@@ -129,7 +137,7 @@ function workshopPart(type,paint){
     case 'conveyor':return base+rect(-78,-11,156,67,31,ink)+
       p('M-50 -6H50A27 27 0 0 1 50 48H-50A27 27 0 0 1 -50 -6','none',8,metal).replace('<path','<path data-belt="" stroke-dasharray="11 5"')+
       [-49,0,49].map(x=>axle(x,21,22)).join('')+
-      repeat(3,i=>g(piston(c(0,-34,23,gold,4)+c(0,-34,15,'#ee9031')+p('M0 -42V-26','none',6,light),i%2?.53:-.53),'translate('+(i-1)*52+' 0)'))
+      repeat(3,i=>g(c(0,0,20,gold,4)+c(0,0,13,'#ee9031')+p('M0 -8V8','none',6,light),'translate('+(i-1)*47+' -33)','data-roll="'+i+'"'))
     case 'hydraulic':return stream('M-57 45V-74H55V44')+base+press(red)+g(gauge(),'translate(45 -49) scale(1.25)')+
       piston(g(p('M-7 -15Q-15 -4 0 1Q15 -4 7 -15L0 -26Z',blue),'translate(-63 12)'),.65)
     case 'winder':return c(0,0,76,paint,5)+c(0,0,67,ink)+spin(p('M0 0C-20 -22 -34 25 0 25C45 25 48 -37 0 -37C-67 -37 -67 53 0 53Q47 53 58 8','none',11,gold))+bolt(0,0,12)
@@ -174,8 +182,13 @@ export function device(type,ch,i) {
 }
 export function link(x,y,u,v,belt) {
   const d='M'+x+' '+y+'L'+u+' '+v
-  let body=tube(d,32,'#476673')
-  if(!belt) return body
+  let body=tube(d,48,'#476673')
+  if(!belt){
+    const a=Math.atan2(v-y,u-x)*180/Math.PI
+    return body+g(rect(-22,-23,44,46,6,metal,4)+rect(-14,-20,28,40,4,ink)+
+      p('M-8 -16V16M8 -16V16','none',4,'#cc8941')+
+      rect(-29,-22,11,44,3,gold)+rect(18,-22,11,44,3,gold),'translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+a+')')
+  }
   const length=Math.hypot(u-x,v-y), angle=Math.atan2(v-y,u-x)*180/Math.PI
   const path='M0 -56H'+length+'A56 56 0 1 1 '+length+' 56H0A56 56 0 1 1 0 -56Z'
   return body+g(p(path,'none',19)+p(path,'none',10,'#976044')+p(path,'none',6,'#f2b75b').replace('<path','<path data-belt="" stroke-dasharray="8 8"'),'translate('+x+' '+y+') rotate('+angle+')')
@@ -188,6 +201,7 @@ export function core(i) {
 export function pedestal(y) {
   return g(rect(-68,0,136,1700,5,ink)+rect(-61,0,122,1700,3,'#426779')+rect(-46,0,92,1700,0,'#263f50')+
     repeat(7,i=>g(p('M-43 0L43 85L-43 170','none',12,'#578594')+bolt(40,85)+bolt(-40,0),'translate(0 '+(i*170)+')'))+
+    g(rect(-26,29,52,97,5,metal,5)+rect(-16,48,32,50,3,ink)+p('M-16 77L16 52M-16 100L16 75','none',9,gold)+rect(-35,96,70,16,5,'#668a95',4)+bolt(0,105),'','data-fly=""')+
     rect(-126,-13,252,28,5,metal,5)+rect(-104,15,208,16,4,'#5e8592')+bolt(-111,1)+bolt(111,1)+
     rect(-88,-9,176,19,2,gold)+repeat(7,i=>p('M'+(-82+i*24)+' 9l12 -17h12l-12 17Z',ink,0)), 'translate(0 '+y+')')
 }
@@ -269,4 +283,40 @@ export function instrument(kind,color=gold,v=.5){
     case 'fold':return spin(repeat(5,i=>g(rect(-43,-43,86,86,6,'none',6).replace('<rect','<rect stroke="'+(i%2?purple:blue)+'"'),'rotate('+18*i+')')),v)
     default:return spin(gear(color,74,15),v)
   }
+}
+
+// A removable transmission around the original part. The housings retain the
+// silhouette of the tool even when fitted with a second deck or a portal.
+export function dressed(type,ch,id,build={}){
+  const f=build.mods?.[id]||0,upper=build.stack===id,gate=build.portal?.includes(id)
+  const inside=device(type,ch,id)
+  if(!f&&!upper&&!gate)return inside
+  const fast=f%2===0,tint=fast?'#4df9e3':'#ff8156'
+  // Four enamel corner plates leave open space around reinforced stock.
+  const corners=f===1&&repeat(4,i=>g(p('M30 -30L66 -66','none',15,'#5c8491')+p('M50 -79H70Q79 -79 79 -70V-50L66 -53L53 -66Z',gold,5)+bolt(67,-67,6),'rotate('+90*i+')'))
+  const rim=f===1?corners:f?c(0,3,89,'#132c40',4)+c(0,-1,86,'#99713c',4)+c(0,-3,83,gold,4)+
+    c(0,-3,73,ink)+repeat(12,i=>g(bolt(0,-81,4),'rotate('+30*i+')')):''
+  const arms=f<2?'':spin(repeat(fast?3:4,i=>g(p('M-10 -84L-14 -54H14L10 -84Z',tint,4)+bolt(0,-74,5),'rotate('+i*(fast?120:90)+')')),fast?.5:-.25)
+  const planetary=f<4?'':spin(repeat(3,i=>g(spin(gear(fast?gold:red,23,9,3),-2),'rotate('+i*120+') translate(0 -64)')),.25)
+  const field=f<6?'':spin(repeat(6,i=>g(p('M-10 -83Q0 -96 10 -83','none',6,tint),'rotate('+60*i+')')),-.5)
+  const gem=f<8?'':spin(p('M0 -32L23 -12L19 16L0 31L-23 9L-20 -16Z',fast?'#9be5ff':'#df97ff',4)+p('M0 -32L-9 -6L23 -12M-9 -6L0 31','none',4,light))
+  const deck=upper?g(c(0,0,40,ink)+spin(gear('#ffb440',37,12),-.75)+g(p(glyphs.bolt,'#8afbff',2),'scale(1.3) translate(-12 -12)'),'translate(49 -48)'):''
+  const hole=gate?g(c(0,0,34,'#382460',4)+spin(instrument('portal','#efb7ff'),1),'translate(-48 48) scale(.65)'):''
+  return rim+arms+g(inside,'scale('+(f<2 ? 1 : id ? .81 : .68)+')')+planetary+field+gem+deck+hole
+}
+export function helper(i,rank=1){
+  const coat=['#6fd2fc','#ff895a','#ffc139','#b699ff','#84e3ad','#fb97aa'][i]
+  const boot=d=>g(rect(-11,0,22,15,6,metal,4)+p('M-10 12H11','none',5),'translate('+d*13+' 22)','data-boot="'+d+'"')
+  const wrench=p('M-5 16L-6 -2Q-18 -11 -7 -21V-11H6V-21Q19 -10 6 -2L5 16Z',metal,4)
+  const tool=[p('M0 -20Q-24 10 0 13Q24 10 0 -20Z','#7af7fd',3),wrench,c(0,0,15,gold)+c(0,0,9,'#ea8038'),p('M3 -24L-16 1H-2L-6 20L18 -6H4L10 -24Z',gold,3),p('M-14 18L0 0','none',9)+c(4,-6,14,'#9ef2f7',5),rect(-16,-18,32,16,3,metal)+rect(-4,-2,8,24,3,gold)][i]
+  return boot(-1)+boot(1)+g(
+    tube('M-23 5Q-40 6 -35 22M22 5L39 0',8)+c(-35,23,7,gold)+
+    rect(-25,-3,50,32,10,coat,4)+rect(-18,7,36,15,4,ink)+repeat(rank,j=>c(-10+j*10,14,3.7,light,1))+
+    p('M0 -27V-42','none',5)+c(0,-42,6,red)+rect(-30,-35,60,39,13,coat,4)+rect(-24,-28,48,23,8,ink)+
+    c(-10,-17,6,'#b4ffff',1)+c(10,-17,6,'#b4ffff',1)+p('M-16 -31H6','none',3,light)+
+    g(g(tool,'','data-rock=""'),'translate(41 -4) rotate(22)'),'','data-bob=""')
+}
+export function fuelLine(x,y,u,v,index){
+  const d='M'+x+' '+y+'L'+u+' '+v
+  return '<path d="'+d+'" stroke-width="10" stroke="#102d40"/><path class="feed" data-fluid="'+index+'" d="'+d+'" stroke-width="6" stroke-dasharray="8 17" stroke="'+['#ffc546','#ef9750','#ff7645','#edfaff','#68ffea','#f79aea','#ffffa7','#c89aff'][index]+'"/>'
 }

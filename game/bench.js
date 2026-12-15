@@ -3,7 +3,7 @@ import { network,roles,tooling,inherited,model,patterns,discovered } from './dri
 import { fittings } from './catalog.js'
 import { systems } from './systems.js'
 import { chapter, count, plans, partName, partType, buy, price, fmt } from './engine.js'
-import { device, icon, link, svg } from './art.js'
+import { dressed, device, icon, link, svg } from './art.js'
 import { motion } from './scene.js'
 import { enable, sound } from './sound.js'
 
@@ -51,7 +51,7 @@ export function openBench(s,mode,id,onDone,target=null){
   }
   const type=p=>free?p.type:partType(p.id,ch,s.universe.length)
   const label=p=>free?kits[p.page||0]?.parts.find(([kind])=>kind===p.type)?.[1]:partName(s,p.id)
-  const previous=network(parts,type,ch)
+  const previous=network(parts,type,ch,free?{}:s)
   const chosen=()=>({type:kit[choice][0],chapter:kit[choice][2]||0,page:+$('kitPage').value})
   const occupied=spot=>parts.find(p=>same(p,spot))
   const tick=()=>{enable();sound('buy',s.sound)}
@@ -96,7 +96,7 @@ export function openBench(s,mode,id,onDone,target=null){
     if(selected) open=open.filter(p=>relocate(parts,selected.id,p))
     else if(!install&&(!free||parts.length>=count))open=[]
     const layout=pending?[...parts,pending]:parts
-    const net=network(layout,type,ch)
+    const net=network(layout,type,ch,free?{}:s)
     const items=pixels(layout)
     const delta=(val,n)=>val+(n===0?'':n>0?' ↑':' ↓')
     const forecast=[['yieldBonus','+'+Math.round(net.yieldBonus*100)+'% yield'],['charge',+net.charge.toFixed(2)+' charge'],['pairs','+'+net.pairs+' links'],['coast','+'+net.coast.toFixed(2)+'s coast']]
@@ -118,7 +118,7 @@ export function openBench(s,mode,id,onDone,target=null){
     for(const p of [...items].reverse()){
       const cell=parts.find(item=>item.id===p.id)??pending
       const cls=cell===selected?'chosen':cell===pending?'pending':''
-      let art=device(type(p),p.chapter??ch,free&&p.id?1:p.id).replace(/id="(arm|knob)"/g,'')
+      let art=dressed(type(p),p.chapter??ch,free&&p.id?1:p.id,free?{}:s).replace(/id="(arm|knob)"/g,'')
       if(p.id===added)art='<g class="snap">'+art+'</g>'
       const name=p.id?label(cell):'Crank'
       const mark=!free&&patterns[target]?.[2].includes(p.id)

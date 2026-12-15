@@ -1,6 +1,7 @@
 // Replay the shipped economy and all four upper-scale games with seeded inputs.
 import {fresh,plans,available,price,buy,tunes,stats,start,step,hit,finish,nextBuild,count,ascend,finishUniverse} from '../game/engine.js'
 import {options,cost,fitPart,startSystem,systemStep,systemInput,gap} from '../game/systems.js'
+import {study,studyLock,studies,workers,hire,evolve,nextForms,configure} from '../game/invention.js'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 
@@ -14,6 +15,33 @@ export function timeline(mode='steady',seed=7543){
   const cfg=profiles[mode],s=fresh()
   const random=()=>((seed=seed*16807%2147483647)/2147483647)
   let seconds=0,large=0,streak=0,worst=0,small=0,upper=0,soon=[],events=[],misses=0
+  function lab(){
+    if(s.parts.length===count)return
+    const cost=cfg.shop*2
+    let spent=0
+    const crew=mode==='relaxed'?[0,3,2,5,1,4]:[0,2,1,3,4,5]
+    for(const i of crew){
+      if(s.lab.peak<workers[i][2]||s.lab.crew[i]>(s.universe.length))continue
+      if(hire(s,i)){
+        if(i===5&&cfg.auto)s.lab.autoBuild=true
+        seconds+=cost;spent++
+      }
+      break
+    }
+    if(!spent&&s.lab.insight>0){
+      const node=studies.find(n=>!studyLock(s,n.id)&&s.lab.insight>=n.cost)
+      if(node&&study(s,node.id)){seconds+=cost*1.5;spent++}
+    }
+    for(const id of [1,5,7,12,14,20,24,28,36,44,49,53]){
+      const choices=nextForms(s.mods[id]||0)
+      if(choices.length&&evolve(s,id,choices[id%choices.length])){
+        seconds+=cost;spent++;break
+      }
+    }
+    if(s.universe.length&&s.stack===null&&s.parts.includes(3)&&configure(s,'stack',[3])){seconds+=cost;spent++}
+    if(s.universe.length===2&&!s.portal.length&&s.parts.includes(12)&&configure(s,'portal',[0,12])){seconds+=cost;spent++}
+    return spent
+  }
   function forge(kind,board,source){
     let misses=0,rounds=0
     while(options(kind,board,source.length).length){
@@ -63,7 +91,7 @@ export function timeline(mode='steady',seed=7543){
         seconds+=s.run.time+cfg.read
         small+=s.run.time
         finish(s)
-        let purchases=0
+        let purchases=s.last.built||0
         while(s.parts.length<count){
           const first=available(s).sort((a,b)=>a-b)[0]
           const ids=tunes.map((t,i)=>i).filter(i=>s.parts.length>=tunes[i][3]&&s.levels[i]<tunes[i][4])
@@ -73,6 +101,7 @@ export function timeline(mode='steady',seed=7543){
           purchases++
           seconds+=cfg.shop
         }
+        purchases+=lab()||0
         if(!s.design&&s.patterns.length>1)s.design=s.patterns[1]
         if(s.patterns.includes(2))s.design=2
         if(s.patterns.includes(3)&&cfg.auto)s.design=3
@@ -90,7 +119,7 @@ export function timeline(mode='steady',seed=7543){
     forge(3,s.cosmos,s.universe.map(x=>x.power))
   }
   assert(finishUniverse(s))
-  return {mode,events,soon,summary:{mode,runs:s.rounds,misses,upper,smallMin:minutes(small),upperMin:minutes(large),totalMin:minutes(seconds),longestDry:Math.max(...events.map(e=>e.dry)),upperDry:worst,saveKB:Math.ceil(JSON.stringify(s).length/1024)}}
+  return {mode,events,soon,summary:{mode,runs:s.rounds,misses,upper,smallMin:minutes(small),upperMin:minutes(large),totalMin:minutes(seconds),longestDry:Math.max(...events.map(e=>e.dry)),upperDry:worst,studies:s.lab.known.length,crew:s.lab.crew.reduce((a,b)=>a+b),discoveries:s.lab.book.length,saveKB:Math.ceil(JSON.stringify(s).length/1024)}}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const results=Object.keys(profiles).map(mode=>timeline(mode))

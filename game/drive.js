@@ -45,11 +45,13 @@ export function discovered(points,ch){
     return center&&ends.every(p=>p&&Math.abs(p.x-center.x)+Math.abs(p.y-center.y)===1)?[i]:[]
   })
 }
-export function network(points,type,ch){
+export function network(points,type,ch,build={}){
   const nodes={},grid=new Map()
   for(const p of points){
     const kind=type(p),group=role(kind,p.chapter??ch)
-    nodes[p.id]={...p,kind,group,edges:[],teeth:kind==='pinion'?8:kind==='reducer'?32:16}
+    const form=build.mods?.[p.id]||0,stack=build.stack===p.id
+    const teeth=(kind==='pinion'?8:kind==='reducer'?32:16)*(form<2?1:form%2?2:.5)
+    nodes[p.id]={...p,kind,group,form,stack,edges:[],teeth}
     grid.set(p.x+','+p.y,p.id)
   }
   let yieldBonus=0,charge=0,coast=0,pairs=0
@@ -83,6 +85,18 @@ export function network(points,type,ch){
       else continue
       joins.push([id,neighbor])
     }
+  }
+  const [a,b]=build.portal||[]
+  if(nodes[a]&&nodes[b]&&!nodes[a].edges.includes(b)){
+    nodes[a].edges.push(b);nodes[b].edges.push(a)
+    pairs+=2
+  }
+  for(const n of Object.values(nodes)){
+    if(n.form>=4&&!(n.form%2))charge+=Math.abs(n.ratio)
+    if(n.form>=5&&n.form%2)coast+=.25
+    if(n.form===9)charge+=1
+    if(n.stack)charge+=2*Math.abs(n.ratio)
+    if(n.form>=6&&!(n.form%2))yieldBonus+=.013*n.edges.length
   }
   return {nodes,joins,coast:Math.min(coast,2),yieldBonus:Math.min(yieldBonus,.8),charge:Math.min(charge,18),pairs}
 }

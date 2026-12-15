@@ -1,6 +1,8 @@
+import {plumbing,emptyFlow,pump,chooseEvent,trigger,circuit} from './flow.js'
+import {notebook,fittingsState,knowledge,installedPart,record,rewards,depth} from './invention.js'
 import {emptySystem,systems} from './systems.js'
 import {fittings,hints} from './catalog.js'
-import {network,patterns,model,evolution,tooling,cascade,discovered} from './drive.js'
+import {network,patterns,model,evolution,tooling,discovered} from './drive.js'
 import {addPart,layoutOf} from './layout.js'
 // A turn is the common clock for production, animation and every attached device.
 export const plans = [
@@ -83,21 +85,36 @@ export function restoreSystems(s){
   s.patterns??=[0]
   s.design??=0
   s.music??=true
+  if(!s.lab){
+    s.lab=notebook()
+    const ascents=s.universe?.length||0,modules=ascents*6+(ascents===3?0:s.cores?.length||0)
+    // Credit milestones earned before the Lab existed, once on migration.
+    if(modules){s.lab.peak=count;record(s,12)}
+    if(ascents)record(s,13)
+    if(s.turns>=1)record(s,0)
+    if(s.phase==='complete')record(s,23)
+    s.lab.insight+=modules*20+ascents*10+Math.floor(s.parts.length/4)+Math.floor((s.rounds||0)/2)
+  }
+  s.lab.peak=Math.max(s.lab.peak,s.parts.length)
+  s.mods??={};s.portal??=[];s.stack??=null
+  s.rivets??=2*(s.parts.length-1)
+  if(s.run)s.run.flow??=emptyFlow()
   if(s.parts.length&&s.cores)discover(s)
   return s
 }
 export const bigReady=s=>s.big.built.length===systems[cycle(s)].parts.length
 export function finishUniverse(s){
   if(s.phase!=='universal'||s.cosmos.built.length!==systems[3].parts.length||s.cosmos.run)return false
+  record(s,23)
   s.phase='complete'
   return true
 }
 export function fresh(cores=[]) {
-  return {cores, music:true, patterns:[0],design:0, big:emptySystem(), cosmos:emptySystem(), layout:null, manual:false, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
+  return {cores,lab:notebook(),...fittingsState(),music:true, patterns:[0],design:0, big:emptySystem(), cosmos:emptySystem(), layout:null, manual:false, universe:[], parts:[0], levels:tunes.map(()=>0), coins:0, total:0, rounds:0, turns:0, phase:'ready', angle:0, run:null, sound:true, reduced:false}
 }
 function resetSmall(s,cores){
-  const {sound,music,patterns,design,reduced,rounds,total,turns,universe,manual,big,cosmos}=s
-  Object.assign(s,fresh(cores),{sound,music,patterns,design,reduced,rounds,total,turns,universe,manual,big,cosmos,last:null})
+  const {lab,sound,music,patterns,design,reduced,rounds,total,turns,universe,manual,big,cosmos}=s
+  Object.assign(s,fresh(cores),{lab,sound,music,patterns,design,reduced,rounds,total,turns,universe,manual,big,cosmos,last:null})
 }
 export function discover(s){
   const found=discovered(layoutOf(s),chapter(s)).filter(i=>!s.patterns.includes(i))
@@ -105,10 +122,11 @@ export function discover(s){
   return found
 }
 export function snapshot(s){
-  return {parts:[...s.parts],layout:layoutOf(s).map(p=>({...p})),levels:[...s.levels],design:s.design,angle:s.angle}
+  return {mods:{...s.mods},stack:s.stack,portal:[...s.portal],parts:[...s.parts],layout:layoutOf(s).map(p=>({...p})),levels:[...s.levels],design:s.design,angle:s.angle}
 }
 export function nextBuild(s, choice) {
   if (s.phase!=='shop' || s.parts.length !== count || !relics[choice]) return false
+  record(s,12);s.lab.insight+=4
   s.big.archive??={}
   s.big.archive[chapter(s)]=snapshot(s)
   const cores=[...s.cores,choice]
@@ -120,6 +138,7 @@ export function nextBuild(s, choice) {
 }
 export function ascend(s,choice) {
   if(s.phase!=='ascend'||!bigReady(s)||s.big.run||!ascensions[choice]||s.universe.length>=greatNames.length)return false
+  record(s,13);s.lab.insight+=10
   s.universe.push({cores:s.cores,power:choice,assembly:s.big})
   if(s.universe.length===greatNames.length) s.phase='universal'
   else { s.big=emptySystem();resetSmall(s,[]) }
@@ -140,12 +159,13 @@ const escalation = n => 1.245 ** (n-1)
 function difficulty(s) {
   // A new large machine starts with empty slots and permanent ascension powers.
   const k=cycle(s)
-  return (1+chapter(s)*.5+(chapter(s)===5?2:0))*(1+k*.4)
+  return (1+chapter(s)*.5+(chapter(s)===5?2:0))*(1+k*.62)
 }
 function late(n) {
   // Ease early purchases into the main curve. Keep the first gear and belt fixed.
   const opening=.47+.53*Math.min(1,Math.max(0,(n-9)/25))
-  return opening*1.163**Math.max(0,Math.min(n,61)-32)
+  const complexity=1+Math.min(.92,Math.max(0,(n-10)/27))
+  return opening*complexity*1.163**Math.max(0,Math.min(n,61)-32)
 }
 export function price(s,kind,id) {
   const n=s.parts.length
@@ -179,7 +199,7 @@ export function buy(s,kind,id,spot) {
   if(cost>s.coins) return false
   if(kind==='part'&&!addPart(s,id,spot))return false
   s.coins-=cost
-  if(kind==='part'){s.parts.push(id);discover(s)}
+  if(kind==='part'){s.parts.push(id);installedPart(s);discover(s)}
   else s.levels[id]++
   return true
 }
@@ -190,24 +210,32 @@ export function stats(s) {
   const units=i=>s.parts.filter(id=>fitting(id)%4===i).length
   const extra=i=>s.parts.filter(id=>fitting(id)===i).length
   const multi=(1+(s.big?.built.length||0)*.025)*(1+(s.cosmos?.built.length||0)*.04)
-  const net=network(layoutOf(s),p=>partType(p.id,ch,Math.min(2,cycle(s))),ch)
+  const net=network(layoutOf(s),p=>partType(p.id,ch,Math.min(2,cycle(s))),ch,s)
   const design=s.patterns?.includes(s.design)&&patterns[s.design]?s.design:0
-  const speed=(1.3**t[21])*(1.2**t[11])*(1+units(0)*.08)
+  const ranks=knowledge(s),crew=s.lab.crew
+  const masters=Array.from({length:8},(_,i)=>s.lab.known.includes(i*27+24))
+  const pipe=plumbing(net,ch,ranks)
+  const work=Object.values(s.mods).reduce((v,i)=>v+depth(i),0)
+  const strength=(1+.01*work)*(1+.015*ranks[3]+.02*crew[4]+.04*crew[2]+.02*ranks[19]*Number(crew[2]>0))
+  const speed=(1+.01*ranks[0]+.02*crew[0])*(1.3**t[21])*(1.2**t[11])*(1+units(0)*.08)
   return {
     displaySpeed:Math.min(s.reduced?1:2.5,4/Math.max(...Object.values(net.nodes).map(n=>Math.abs(n.ratio)))),
-    net,design,assist:t[5]||cores(0)||powers(0)||design===3,
-    rescues:cycle(s),charge:net.charge*(design===5?2:1),burstTime:2+(design===5?1:0),
-    duration:(12+(design===6?8:0) + 2*t[1]+5*cores(2)+8*powers(2)+units(2)+1.5*t[16])*(rule===1 ? .8 : 1),
-    power:multi*(1+net.yieldBonus)*(design===2?1.25:1)*base(s)*escalation(n)*(1+.35*t[2])*(1.18**t[7])*(1+.5*t[13])*(1+.15*units(1))*1.5**cores(1)*2**powers(1)*1.35**t[15]*2**t[22],
-    manual:(design===1?1.35:1)*(1+.22*t[0]+.05*extra(4))*speed*(rule===0 ? .65 : 1), auto:((design===3?.6:0)+.05*extra(6)+.25*t[5]+.7*cores(0)+powers(0))*speed*(1+.2*t[14]),
-    coast:(net.coast+(design===1?1:0)+.25+.45*t[3]+.3*extra(11))*(rule===4 ? .5 : 1), links:Math.min(n,2+net.pairs+(design===4?3:0)+t[4]+2*cores(2)+units(3)+2*t[17]),
-    window:(rule===2?1.65:3.2)+.35*extra(8), spark:(design===4?2:1)*(1+.4*t[6]+.12*extra(7))*1.5**t[20]*2**powers(2), critValue:2+t[19], crit:(design===2?.06:0)+.12*t[8]+.04*extra(5), interval:5*.91**t[9], boost:(1+.6*t[10]+.25*extra(9))*(rule===5 ? .5 : 1), turbo:1.65+.1*t[18],rule, echo:.25*t[12]+.05*extra(10), ch
+    pipe,ranks,net,design,masters,assist:masters[0]||ranks[10]||t[5]||cores(0)||powers(0)||design===3,
+    rescues:cycle(s)+crew[3]+(masters[6]?2:0),charge:net.charge*(1+.03*ranks[9])*(design===5?2:1),burstTime:2+.15*ranks[7]+(design===5?1:0),
+    duration:(12+.3*ranks[15]+(design===6?8:0) + 2*t[1]+5*cores(2)+8*powers(2)+units(2)+1.5*t[16])*(rule===1 ? .8 : 1),
+    power:strength*multi*(1+net.yieldBonus*(1+.04*ranks[5]))*(design===2?1.25:1)*base(s)*escalation(n)*(1+.35*t[2])*(1.18**t[7])*(1+.5*t[13])*(1+.15*units(1))*1.5**cores(1)*2**powers(1)*1.35**t[15]*2**t[22],
+    manual:(1+.02*ranks[1])*(design===1?1.35:1)*(1+.22*t[0]+.05*extra(4))*speed*(rule===0 ? .65 : 1), auto:(Number(masters[0])+ranks[10]/30+(design===3?.6:0)+.05*extra(6)+.25*t[5]+.7*cores(0)+powers(0))*speed*(1+.2*t[14]),
+    coast:(.25*crew[0]+.08*ranks[2]+net.coast+(design===1?1:0)+.25+.45*t[3]+.3*extra(11))*(rule===4 ? .5 : 1), links:Math.min(n,2+ranks[21]+net.pairs+(design===4?3:0)+t[4]+2*cores(2)+units(3)+2*t[17]),
+    window:.1*ranks[13]+(rule===2?1.65:3.2)+.35*extra(8), spark:(1+.05*ranks[12])*(design===4?2:1)*(1+.4*t[6]+.12*extra(7))*1.5**t[20]*2**powers(2), critValue:2+t[19]+Number(masters[1]), crit:.01*ranks[4]+(design===2?.06:0)+.12*t[8]+.04*extra(5), interval:5*.98**ranks[20]*.91**t[9], boost:(1+.08*ranks[16]+.6*t[10]+.25*extra(9))*(rule===5 ? .5 : 1), turbo:1.65+.1*t[18],rule, echo:.01*ranks[18]+.25*t[12]+.05*extra(10), ch
   }
 }
 export function start(s) {
   if(s.phase!=='ready') return
   const a=stats(s)
-  s.run={assisted:0,rescues:0,charge:a.design===6?1:0,burst:0,bursts:0,left:a.duration,earned:0, turns:0, speed:0, boost:0, spark:null, next:2.5, hits:0, best:0, combo:0, time:0}
+  const bookAtStart=s.lab.book.length
+  if(a.pipe.boilers.length>=5)record(s,20)
+  s.run={bookAtStart,flow:emptyFlow(),links:0,event:0,assisted:0,rescues:0,charge:a.design===6||a.masters[3]?1:0,burst:0,bursts:0,left:a.duration,earned:0, turns:0, speed:0, boost:0, spark:null, next:2.5, hits:0, best:0, combo:0, time:0}
+  if(a.masters[2])s.run.flow.meters[3]=1
   s.phase='running'
 }
 function pay(s,amount) {
@@ -228,6 +256,7 @@ function light(s,a,random,previous=null){
   const r=s.run, candidates=s.parts.filter(id=>id!==previous)
   r.spark=candidates[Math.floor(random()*candidates.length)]
   r.gold=(r.hits+1)%4===0
+  r.event=chooseEvent(r,a,random)
   r.age=0
   r.next=r.volley?Math.min(a.window,1.6):a.window
 }
@@ -238,9 +267,10 @@ export function hit(s,a,random=Math.random) {
   r.combo++
   r.best=Math.max(r.best,r.combo)
   r.boost=a.boost+(a.design===10?2:0)
-  const gold=r.gold
-  const factor=sparkFactor(r,a)*(gold?3:1)
-  const previous=r.spark
+  const previous=r.spark,event=r.event||Number(!!r.gold)
+  record(s,1)
+  const factor=sparkFactor(r,a)*trigger(s,a,previous,event)
+  r.event=0
   const repeats=a.ch===2?2:a.ch===5?1:0
   if((r.volley||0)<repeats){
     r.volley=(r.volley||0)+1
@@ -248,9 +278,11 @@ export function hit(s,a,random=Math.random) {
   }else{
     r.spark=null;r.gold=false;r.volley=0;r.next=a.interval
   }
+  if(a.masters[5]&&r.hits<=3)r.left=Math.min(a.duration,r.left+1)
   if(a.ch===4 && r.hits<=6) r.left=Math.min(a.duration,r.left+1)
   if(a.design===11&&r.hits<=5)r.left=Math.min(a.duration,r.left+2)
-  const chain=cascade(a.net,previous,gold?s.parts.length:a.links)
+  const chain=circuit(a,previous,event)
+  r.links=(r.links||0)+chain.wave.length
   if(a.charge)r.charge=Math.min(1,(r.charge||0)+.055*chain.cells)
   const amount=factor*a.power*(chain.wave.length+.25*chain.presses)*a.spark*(1+Math.floor(a.echo)+(random()<a.echo%1?1:0))*(1+.2*(r.combo-1))
   pay(s,amount)
@@ -262,13 +294,24 @@ export function step(s,a,dt,input,random=Math.random) {
   dt=Math.min(dt,r.left)
   // An idle starter gradually engages a governor. Holding is always stronger.
   r.assisted=input||!a.assist?0:Math.min(.6,(r.assisted||0)+dt*.2)
-  const target=((a.rule===3 && r.time<3?0:a.auto+a.manual*r.assisted) + a.manual*input)*(r.boost>0?a.turbo:1)*(r.burst>0?1.55:1)
-  r.speed+=(target-r.speed)*(1-Math.exp(-dt/(target>r.speed ? .08 : a.coast)))
+  if(!dt)return 0
+  if(r.surge&&(r.surge.left-=dt)<=0)r.surge=null
+  const racing=r.surge?.event===4
+  const target=((a.rule===3 && r.time<3?0:a.auto+a.manual*(r.assisted+r.flow.drive)) + a.manual*input)*(r.boost>0?a.turbo:1)*(r.burst>0?1.55:1)*(racing?1.25:1)
+  r.speed+=(target-r.speed)*(1-Math.exp(-dt/(target>r.speed ? .18+a.pipe.load : a.coast+a.pipe.load)))
   r.time+=dt
   r.boost=Math.max(0,r.boost-dt)
   const rotation=r.speed*dt
+  pump(r,a,dt,rotation)
+  if(r.flow.loop&&!input&&r.speed>.05)record(s,6)
   // Limit the fastest visible axle without changing production or relative gear speed.
-  s.angle=(s.angle+Math.min(rotation,dt*a.displaySpeed))%100
+  const visible=Math.min(rotation,dt*a.displaySpeed)
+  s.angle=(s.angle+visible)%100
+  r.warp=(r.warp||0)+visible*r.flow.local*.5
+  if(racing&&r.racing){
+    r.lead??={}
+    for(const id of r.racing)r.lead[id]=(r.lead[id]||0)+visible*.6
+  }
   s.turns+=rotation
   const old=Math.floor(r.turns)
   r.turns+=rotation
@@ -293,14 +336,14 @@ export function step(s,a,dt,input,random=Math.random) {
     }
     if(a.design===7&&i%4===0)value*=2
     if(a.design===8&&r.burst)value*=3
-    gain+=value
+    gain+=value*r.flow.multi*(r.surge?.power||1)
   }
   pay(s,gain)
   if(s.parts.length>=3){
     if(r.spark!==null){
       const old=r.age||0
       r.age=old+dt
-      if(a.ch===3&&Math.floor(old)!==Math.floor(r.age)){
+      if(a.ch===3&&(!r.event||r.gold)&&Math.floor(old)!==Math.floor(r.age)){
         r.spark=s.parts[(s.parts.indexOf(r.spark)+1)%s.parts.length]
       }
     }
@@ -313,7 +356,7 @@ export function step(s,a,dt,input,random=Math.random) {
           r.rescues=(r.rescues||0)+1
           gain+=hit(s,a,random)
         }
-        else {r.spark=null; r.gold=false; r.combo=0; r.volley=0; r.next=a.interval*.5}
+        else {r.spark=null; r.gold=false; r.event=0; r.combo=0; r.volley=0; r.next=a.interval*.5}
       }
     }
   }
@@ -322,10 +365,18 @@ export function step(s,a,dt,input,random=Math.random) {
 }
 export function finish(s) {
   if(!s.run) return
-  s.last={earned:s.run.earned,turns:Math.floor(s.run.turns),hits:s.run.hits}
+  rewards(s)
+  s.last={meters:[...s.run.flow.meters],links:s.run.links||0,earned:s.run.earned,turns:Math.floor(s.run.turns),hits:s.run.hits}
   s.rounds++
   s.run=null
   s.phase='shop'
+  if(s.lab.autoBuild&&!s.manual){
+    for(let i=0;i<s.lab.crew[5];i++){
+      const [id]=available(s).sort((a,b)=>a-b)
+      if(id==null||!buy(s,'part',id))break
+      s.last.built=(s.last.built||0)+1
+    }
+  }
 }
 export function fmt(x) {
   if(x>=1e21) return x.toExponential(2).replace('e+','e')

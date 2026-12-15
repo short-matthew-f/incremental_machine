@@ -29,6 +29,7 @@
       <span id="progress"></span>
     </button>
     <div id="assembly"><svg id="machine" stroke="#172f3c" stroke-linecap="round" stroke-linejoin="round"></svg><div id="glow" hidden></div></div>
+    <div id="dial" hidden><i></i><b></b></div>
     <div id="battery" hidden><i></i><b></b></div>
     <div id="hint"></div>
     <div id="particles"></div>
@@ -43,9 +44,9 @@
   </div>
 </footer>
 <aside hidden id="workshop" aria-label="Workshop">
-  <div class="shop-head"><h2>Workshop</h2><button id="expand" aria-label="Expand workshop" aria-expanded="false">⌃</button><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
+  <div class="shop-head"><h2>Workshop</h2><button id="expand" aria-label="Expand workshop" aria-expanded="false">⌃</button><button id="runsTab" aria-label="Machine map" data-icon="focus"></button><span id="purse"></span><button class="square" id="exit" aria-label="Close workshop" data-icon="close"></button></div>
   <div id="result"></div>
-  <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button><button id="designs">Designs</button><button id="runsTab">Practice</button></div>
+  <div id="tabs"><button id="partsTab">Parts</button><button id="tuneTab">Upgrades</button><button id="designs">Designs</button><button id="labButton">Lab</button></div>
   <div id="placement">
     <button id="mode" aria-pressed="false"><span></span>Place by hand</button>
     <button id="arrange">Rearrange</button>
@@ -55,6 +56,12 @@
   <div class="shop-foot"><button id="next" class="big red"></button></div>
 </aside>
 <dialog id="dialog"><button id="close" data-icon="close" aria-label="Close" class="square"></button><div id="content"></div></dialog>
+<dialog id="lab" aria-label="Invention lab">
+  <div class="benchHead"><button class="square" id="labClose" aria-label="Leave lab" data-icon="close"></button>
+    <div><h2>Invention lab</h2></div><div id="stock"><strong id="insight"></strong><span id="rivets"></span></div></div>
+  <div id="labTabs"></div><div id="labNote"></div>
+  <div id="labPanel"></div><div id="labAction"></div>
+</dialog>
 <dialog id="bench" aria-labelledby="benchTitle">
   <div class="benchHead">
     <button class="square" id="back" aria-label="Leave workbench" data-icon="close"></button>
@@ -99,7 +106,6 @@
     <div><small id="forgeScale"></small><h2 id="forgeTitle"></h2></div>
     <div class="wallet"><strong id="forgeBalance"></strong><small id="forgeUnit"></small></div>
   </div>
-  <div id="demoTabs"></div>
   <div class="forgeBody">
     <div class="field">
       <div class="runHUD"><span id="runClock"></span><div><i id="runFill"></i></div><span id="runChain"></span></div>

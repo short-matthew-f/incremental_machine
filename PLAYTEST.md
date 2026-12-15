@@ -2,13 +2,13 @@
 
 ## Campaign pacing
 
-I replayed each profile with three seeds, 7543, 50441 and 72919. All nine campaigns completed the 18 builds, 54 big sockets and 27 universal sockets. Times include the modeled pause between runs and time to buy upgrades. They exclude real breaks. They are estimates from the economy and input simulation. They do not measure how long people spend designing layouts, exploring, or learning the controls.
+All nine simulated campaigns completed the 18 builds, 54 big sockets and 27 universal sockets. These times include a modeled pause between runs, purchases and Lab actions. They exclude breaks and extra time spent planning layouts or learning the controls. Three seeds per profile give a check on randomness. The ranges describe those simulations only.
 
-| Profile | Parts after 20 min | First compression | First ascension | Second ascension | Finish |
+| Profile | Parts at 20 min | First compression | First ascension | Second ascension | Finish |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Active | 48 | 27–28 min | 2 h 03–04 min | 4 h 02–04 min | 5 h 39–41 min |
-| Steady | 32–34 | 42–44 min | 3 h 30–38 min | 6 h 39–50 min | 9 h 03–14 min |
-| Relaxed | 22 | 86–88 min | 7 h 16–21 min | 12 h 53 min to 13 h | 16 h 31–42 min |
+| Active | 48–49 | 25–26 min | 114–116 min | 211–213 min | 4 h 55–57 min |
+| Steady | 30–32 | 37–38 min | 176–178 min | 314–317 min | 7 h 08–10 min |
+| Relaxed | 21–22 | 63–68 min | 266–275 min | 437–445 min | 9 h 37–45 min |
 
 | Profile | Crank | Spark attempts | Typical tap delay | Upper target attempts | Between runs | Per purchase |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -18,7 +18,9 @@ I replayed each profile with three seeds, 7543, 50441 and 72919. All nine campai
 
 The simulator uses the live game functions, 50 ms steps, automatic positioning and a cheapest-first policy once the gear and belt are installed. It alternates lines by buying the lowest available part ID. It tries an earned design when available and fills each larger machine's newly opened sockets before continuing. Tap delays vary up to 30% around the typical delay. The clock profile taps accurately inside the central arc on attempted targets. The simulation does not exploit the bulk purchase shortcut.
 
-In the initial relaxed replay, switching to automatic drive early pushed first compression to 145 minutes. The revised opening costs, hands-free starter assistance and gold chains brought that to 86 minutes with the same seed. Across the nine revised replays, the longest streak of runs without an affordable purchase was one small run and two larger runs. Playing only one line or ignoring upgrades can produce different outcomes.
+Each shop visit before the crown attempts one crew hire or research purchase and one evolution, plus the extra deck or wormhole once unlocked. A Lab action takes twice the normal purchase time and research takes three times as long. Relaxed play enables the Builder. The other profiles buy parts themselves. The table counts the last completed shopping visit by minute 20 and the first two ascensions before the corresponding universal runs.
+
+All nine simulations found something to buy or change after each small run, including Lab actions. The longest stretch without a purchase at a larger scale was two runs. In the steady profiles, players made 430–431 small runs and 81–85 upper runs and learned 201–203 research nodes. Their serialized saves were under 70 KiB. A separate engine test completes the game without investing in the Lab.
 
 Run `npm run timeline` for the three profiles at seed 7543. To reproduce all nine, run the following from the repository.
 
@@ -36,6 +38,7 @@ JS
 
 ## Checks
 
-- Engine tests cover purchases, gear ratios, actual pulse paths, discovery, activation, saved layouts across ascension, exported checkpoints, older saves, all upper mechanics and the end condition.
-- Browser tests cover touch placement and swaps, saved runs, bulk purchase, file import, sample and real archives, the universal finale, and controls in all four practice games. Chromium tests automatic reload and offline startup. Local WebKit checks offline startup by stopping the server.
-- Visual checks include a 320 × 568 phone, a 393 × 852 viewport with simulated 59 px top and 34 px bottom insets, and 844 × 390 landscape. These are browser checks. Physical iPhone performance, the installed iOS status bar and speaker balance still need a hardware check.
+- The 24 engine tests cover shaft ratios, flow and feedback, event payouts, research forks, helper ranks, spending controls, evolutions and refunds, placement, checkpoint migration, archives, all upper mechanics and the ending.
+- The Chromium and WebKit suites exercise touch placement, swaps, bulk purchase, the Lab, file transfer, campaign controls, the universal finale and powering the universe from the first crank. Chromium checks automatic reload with an active save. Local WebKit checks offline startup by stopping the server.
+- Visual checks included 320 × 568, 393 × 852 with simulated 59 px top and 34 px bottom insets, and 844 × 390 landscape. A full-load check used a 61-part Infinity Engine with all six helpers, advanced transmissions, a second deck and a wormhole.
+- A seven-second Chromium offline audio render of overlapping music, motor, impacts and event cues peaked at about 0.45 on a 0–1 scale, with silence at the end. Physical iPhone performance, status bar appearance and speaker balance still need hardware checks.

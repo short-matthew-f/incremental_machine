@@ -2,34 +2,42 @@
 
 [Play on GitHub Pages](https://short-matthew-f.github.io/incremental_machine/)
 
-[Explore a completed sample universe](https://short-matthew-f.github.io/incremental_machine/?explore) · [Build freely](https://short-matthew-f.github.io/incremental_machine/?workbench) · [Simulated player timelines](PLAYTEST.md)
+[Explore your machines](https://short-matthew-f.github.io/incremental_machine/?explore) · [Build freely](https://short-matthew-f.github.io/incremental_machine/?workbench) · [Simulated player timelines](PLAYTEST.md)
 
-Spin a hand crank, connect a gear and fit the first belt pulley. Hold for steady rotation, drag in circles for extra speed, or use the space bar. Tap glowing sparks or press F for chain payouts. Every fourth catch sends a triple-value wave through the entire machine. After each stamina run, spend coins on new mechanisms and upgrades. Select the machine name to inspect the three scales.
+Spin a hand crank, connect a gear and fit the first belt pulley. Hold for steady rotation, drag in circles for extra speed, or use the space bar. Tap glowing sparks or press F for chain payouts. Golden gears send a triple-value wave through the entire machine. They appear randomly and on every fourth catch. After each stamina run, spend coins on new mechanisms and upgrades. Select the machine name to inspect the three scales.
 
 - A small machine has 61 parts on three drive lines. Choose a motor, treasury or reactor on compression. Each of the six designs has 12 specialist components and its own spark behavior. Vent steam, chase relays, catch a moving sun, time the clock or tap echoes.
 - Each compression opens three sockets in the current big machine. Complete the six builds and all 18 socket upgrades to ascend. The big machine becomes a permanent part of the universe.
 - Each ascension opens nine universal sockets. Fit all 27 parts across three ascensions to finish the game. Older completed saves keep their ending.
 
+## The Invention Lab
+
+Open **Workshop → Lab** between runs. Your first discovery earns one insight. Earn more by completing runs, building parts, compressing and ascending. Insight, research, crew, journal entries and designs carry across all three scales. The game gives older saves credit for milestones already reached.
+
+- **Evolve** opens at four installed parts. Reinforce any part, then specialize its output shaft for speed or torque. Fit a planetary drive to generate power, or put a heavy flywheel upstream of a press. Each route has five stages. Stripping the housing returns every rivet. Rivets belong to this small machine and reset on compression.
+- **Research** opens at seven parts. Drag around eight schools and 216 nodes. Either fork opens the path to the next principle. Later tiers require ascension. Each school's final principle changes a rule, such as starting with full charge or restoring stamina on the first three sparks.
+- **Crew** opens at twelve parts. Train an Oiler, Engineer, Collector, Electrician, Inspector and Builder up to three times each. The Builder spends your coins only after you switch on auto-build. Hand placement suspends it.
+- **Flow** shows readings from your last run. The simulation follows connected shafts from rotation and torque through heat, steam, electricity, magnetism, light and time. Shorter routes lose less power. Steam and current can feed the motor and keep the drive moving after you release the crank. The first ascension unlocks one auxiliary dynamo on a second deck. The second unlocks a wormhole between two shafts. You can move both for free.
+- **Journal** records 24 discoveries, each worth one insight. Tap leaks to send pressure into the pistons. Catch a resonance to reward matched ratios or a runaway to race down a branch. When the motor feeds itself, keep a streak going for a chance at a mechanical miracle. Controlled Chaos counts 100 links across chains during one run.
+
 ## Inside the machine
 
-Select the machine name, pick a scale, then choose **Explore inside**. Tap the numbered modules to descend through the assembly. Pinch or scroll to zoom, drag to pan and tap any small part to see its shaft speed, torque and path through the machine. The up button returns to the larger assembly.
+Select the machine name, pick a scale, then choose **Explore inside**. Tap a numbered module or zoom in over its socket to descend through the assembly. Pinch or scroll to zoom, drag to pan and tap any small part to see its shaft speed, torque and path through the machine. The up button returns to the larger assembly.
 
-Compression keeps a copy of the exact part order, positions, connections, upgrade levels, design and crank angle. Machines compressed before the archive feature are marked as legacy reconstructions. The exhibition uses example layouts and is separate from your save.
+Compression keeps a copy of the exact part order, positions, connections, upgrade levels, evolutions, auxiliary drive, wormhole, design and crank angle. Machines compressed before the archive feature are marked as legacy reconstructions. Once the universe is complete, explore the first module at each scale and hold or turn your original crank.
 
 **Settings → Mechanical music** toggles a rotating score that gains layers as you install parts. The sound button mutes everything. Reduced effects turns off decorative bursts and starts previews paused.
 
-## Try the larger runs
+## Run the larger machines
 
 Open the machine map between small runs to play at a different scale. Each big part adds 2.5% to small output until ascension. Universal parts add 4% each across builds. Pausing a run lets you bank its current rewards early. Closing a run keeps it paused.
 
-These practice links have their own temporary progress. Switch machines between runs using the tabs at the top.
-
-| Practice | Control | Currency |
+| Machine | Control | Currency |
 | --- | --- | --- |
-| [Dynamo](https://short-matthew-f.github.io/incremental_machine/?practice=dynamo) | Slide the magnet across three power rails | Watts |
-| [Observatory](https://short-matthew-f.github.io/incremental_machine/?practice=observatory) | Sweep a lens over drifting stars | Photons |
-| [Cosmic Clock](https://short-matthew-f.github.io/incremental_machine/?practice=clock) | Tap as the long hand reaches a jewel | Ticks |
-| [Universal machine](https://short-matthew-f.github.io/incremental_machine/?practice=universal) | Steer a satellite around the core to intercept comets | Stardust |
+| Dynamo | Slide the magnet across three power rails | Watts |
+| Observatory | Sweep a lens over drifting stars | Photons |
+| Cosmic Clock | Tap as the long hand reaches a jewel | Ticks |
+| Universal machine | Steer a satellite around the core to intercept comets | Stardust |
 
 After three upgrades, light all three Dynamo rails, trace five-star constellations, land double chimes in the middle of the clock arc or use two mirrored comet collectors. Each ascension adds a satellite that can catch a missed spark once per small run. The second and third worlds each include ten new versions of the workshop tools.
 

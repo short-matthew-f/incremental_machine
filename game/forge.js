@@ -1,13 +1,11 @@
 import {assembly} from './assembly.js'
-import { systems,emptySystem,options,cost,perks,fitPart,limit,startSystem,finishSystem,systemStep,systemInput,TAU,point } from './systems.js'
+import { systems,options,cost,perks,fitPart,limit,startSystem,finishSystem,systemStep,systemInput,TAU,point } from './systems.js'
 import { icon,svg,instrument,repeat,ink } from './art.js'
 import { enable,sound,musicBox } from './sound.js'
 import { motion } from './scene.js'
 import { fmt } from './engine.js'
 
 const $=id=>document.getElementById(id)
-const practice=systems.map(emptySystem)
-const titles=['Dynamo','Telescope','Clock','Universe']
 const put=(x,y,scale,body)=>'<g transform="translate('+x+' '+y+') scale('+scale+')">'+body+'</g>'
 const path=(d,color,w,extra='')=>'<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" '+extra+'/>'
 const circle=(x,y,r,f,b=ink,w=2,extra='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" stroke="'+b+'" stroke-width="'+w+'" '+extra+'/>'
@@ -36,9 +34,10 @@ function background(kind){
   if(kind===3)sky+=circle(180,212,109,'none','#c0a0ff',2)+circle(180,212,98,'none','#9276d1',1,'stroke-dasharray="5 8"')
   return sky
 }
-function paint(kind,r){
+function paint(kind,r,reduced){
   let art=''
   const theme=systems[kind].theme
+  const recoil=reduced?0:r.flashes.reduce((v,f)=>Math.max(v,Math.sin(f.age*30)*Math.exp(-f.age*13)),0)
   switch(kind){
     case 0:
       if(r.t.advanced){
@@ -48,7 +47,8 @@ function paint(kind,r){
           if(r.live)art+=path('M'+x+' 55l-11 48 21 41 -16 50 9 46 -12 35 9 43',gold,5,'opacity=".52"')
         }
       }
-      art+=put(r.x,344,.53,instrument('magnet',gold))+
+      art+=path('M32 358H328',ink,19)+path('M32 354H328','#62859b',7)+
+        put(r.x,345+recoil*16,.53,instrument('magnet',gold))+
         path('M'+(r.x-32)+' '+(338-22*r.t.reach)+'h64','#72ffde',6)
       break
     case 1:
@@ -57,10 +57,10 @@ function paint(kind,r){
         art+=path('M'+line+(r.stars.length===5?'Z':'L'+r.x+' '+r.y),gold,2,'stroke-dasharray="4 4"')
         art+=r.stars.map(p=>star(p.x,p.y,7,gold)).join('')
       }
-      art+=circle(r.x,r.y,30*r.t.reach,'#62dbff33','#98f6fd',3)+path('M'+r.x+' '+(r.y-13)+'v26m-13 -13h26','#cefaff',2)
+      art+=circle(r.x,r.y,35*r.t.reach+recoil*6,'none',gold,3)+circle(r.x,r.y,30*r.t.reach,'#62dbff33','#98f6fd',3)+path('M'+r.x+' '+(r.y-13)+'v26m-13 -13h26','#cefaff',2)
       break
     case 2:{
-      const p=point(r.angle,127)
+      const p=point(r.angle,127-8*recoil)
       art+=path('M180 212L'+p.x+' '+p.y,ink,10)+path('M180 212L'+p.x+' '+p.y,gold,5)+circle(180,212,10,gold)
       break
     }
@@ -91,26 +91,35 @@ function paint(kind,r){
     else art+=star(p.x,p.y,kind===1?19-8*p.age/p.life:16,color)
     if(p.gold)art+=word(p.x,p.y-18,'×3',gold)
   }
-  for(const f of r.flashes)art+=word(f.x,f.y-40*f.age,(f.multiplier>1?'×'+f.multiplier+'  ':'')+'+'+Math.round(f.value),gold,20)
+  for(const f of r.flashes){
+    const t=Math.min(1,f.age/.55)
+    if(!reduced&&t<.8){
+      const ring=12+30*(1-(1-t)**3)
+      art+='<g opacity="'+(1-t*1.25)+'">'+circle(f.x,f.y,ring,'none',theme,3)
+      art+=repeat(6,i=>{
+        const a=point(i*TAU/6,ring+4,f.x,f.y),b=point(i*TAU/6,ring+11,f.x,f.y)
+        return path('M'+a.x+' '+a.y+'L'+b.x+' '+b.y,gold,3)
+      })+'</g>'
+    }
+    art+=word(f.x,Math.max(18,f.y-(reduced?0:30*(2*t-t*t))),(f.multiplier>1?'×'+f.multiplier+'  ':'')+'+'+Math.round(f.value),gold,20)
+  }
   return art
 }
-export function openSystem(s,kind,{demo=false,save,exit}){
+export function openSystem(s,kind,{save,exit}){
   const box=$('forge')
   if(box.open)return
   let board,source,info,paused=false,last=0,raf,spin,turns=0,hits=0,lastSave=0,activePointer=null
   const score=musicBox()
   const fx=name=>sound(name,s.sound)
-  function load(next){
-    kind=next
+  function load(){
     info=systems[kind]
-    board=demo?practice[kind]:kind===3?s.cosmos:s.big
-    source=demo?(kind===3?[0,1,2]:[0,1,2,0,1,2]):kind===3?s.universe.map(u=>u.power):s.cores
+    board=kind===3?s.cosmos:s.big
+    source=kind===3?s.universe.map(u=>u.power):s.cores
     paused=!!board.run
     box.style.setProperty('--glow',info.theme)
     box.dataset.kind=kind
     $('forgeTitle').textContent=info.title
-    $('forgeScale').textContent=demo?'Practice · Separate from campaign':kind===3?'Universal run':'Big run'
-    $('demoTabs').innerHTML=demo?titles.map((t,i)=>'<button data-demo="'+i+'" class="'+(kind===i?'selected':'')+'">'+t+'</button>').join(''):''
+    $('forgeScale').textContent=kind===3?'Universal run':'Big run'
     render()
   }
   function hud(){
@@ -124,11 +133,10 @@ export function openSystem(s,kind,{demo=false,save,exit}){
   function render(){
     const r=board.run
     box.classList.toggle('playing',!!r)
-    $('demoTabs').hidden=!demo||!!r
     $('forgeShop').hidden=!!r
     $('exitForge').ariaLabel=r?'Pause and leave':'Close'
     $('runHelp').textContent=board.built.length>=3?(r?info.trick:info.guide+' '+info.trick):info.guide
-    if(!r&&!demo&&board.built.length===limit(kind,source.length)){
+    if(!r&&board.built.length===limit(kind,source.length)){
       $('runHelp').textContent=board.built.length===info.parts.length?
         (kind===3?'The three great machines are in sync. Bring the universe to life.':'All six compressed machines are ready for ascension.'):
         'All available parts are installed. Your bonuses are active.'
@@ -139,13 +147,13 @@ export function openSystem(s,kind,{demo=false,save,exit}){
     stage.innerHTML=(r?background(kind):'')+'<g id="built">'+assembly(kind,board,source)+'</g><g id="stream"></g>'
     spin=motion($('built'))
     if(r){
-      $('stream').innerHTML=paint(kind,r)
+      $('stream').innerHTML=paint(kind,r,s.reduced)
       hits=r.hits
     }else{
       const ids=options(kind,board,source.length)
       const bonus=kind===3?4:2.5
       $('forgeInfo').textContent=(board.last?'+'+fmt(board.last.amount)+' '+info.resource.toLowerCase()+' · '+board.last.hits+' hits · ':'')+
-        (demo?'Practice only':s.phase==='universal'?'Final assembly':'+'+bonus*board.built.length+'% small output')
+        (s.phase==='universal'?'Final assembly':'+'+bonus*board.built.length+'% small output')
       $('forgeParts').innerHTML=ids.map(id=>{
         const [name,trait,art]=info.parts[id]
         const price=cost(kind,board)
@@ -156,12 +164,12 @@ export function openSystem(s,kind,{demo=false,save,exit}){
       const capped=board.built.length===limit(kind,source.length)
       $('forgeMessage').hidden=!capped
       $('forgeMessage').textContent=complete?'All parts installed!':kind===3?'Ascend again to open nine more sockets.':'Compress another small machine to open three more sockets.'
-      if(capped&&!demo)$('runButton').innerHTML=icon('check')+(complete?(kind===3?'Finish machine':'Ascend'):'Return to build')
+      if(capped)$('runButton').innerHTML=icon('check')+(complete?(kind===3?'Finish machine':'Ascend'):'Return to build')
     }
     hud()
   }
   function start(){
-    if(!board.run&&!demo&&board.built.length===limit(kind,source.length)){
+    if(!board.run&&board.built.length===limit(kind,source.length)){
       box.close('progress')
       return
     }
@@ -184,7 +192,7 @@ export function openSystem(s,kind,{demo=false,save,exit}){
       for(let i=0;i<n;i++)systemStep(kind,board,dt/n)
       if(board.run){
         if(r.hits!==hits){fx(['charge','focus','chime','comet'][kind]);hits=r.hits}
-        $('stream').innerHTML=paint(kind,r)
+        $('stream').innerHTML=paint(kind,r,s.reduced)
         hud()
         if(now-lastSave>1000){save();lastSave=now}
       }else stop()
@@ -224,7 +232,6 @@ export function openSystem(s,kind,{demo=false,save,exit}){
     const node=$('built').querySelector('[data-node="'+item.dataset.fit+'"]')
     if(node&&!s.reduced)node.animate([{opacity:.35},{opacity:1}],{duration:380})
   }
-  $('demoTabs').onclick=e=>{if(e.target.dataset.demo!=null)load(+e.target.dataset.demo)}
   $('exitForge').onclick=()=>box.close()
   $('runButton').onclick=start
   $('bankRun').onclick=stop
@@ -239,7 +246,7 @@ export function openSystem(s,kind,{demo=false,save,exit}){
   }
   box.returnValue=''
   box.showModal()
-  load(kind)
+  load()
   last=performance.now()
   raf=requestAnimationFrame(loop)
 }

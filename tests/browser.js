@@ -114,7 +114,11 @@ async function check(engine){
     const built=fresh()
     built.parts=[0,1,2,3,4,5,6,7,8]
     built.phase='shop'
-    built.coins=1e7
+    built.coins=1e12
+    built.rivets=20
+    built.lab.insight=8
+    built.lab.peak=40
+    built.universe=[0,1].map(power=>({power,cores:[0,1,2,0,1,2]}))
     const build=await b.newPage({viewport:{width:320,height:568},isMobile:true,hasTouch:true,serviceWorkers:'block'})
     build.on('pageerror',e=>errors.push(String(e)))
     build.setDefaultTimeout(10000)
@@ -137,6 +141,21 @@ async function check(engine){
     await build.tap('[data-design="1"]')
     await build.tap('#tuneTab')
     await build.tap('#bundle')
+    await build.tap('#labButton')
+    assert.equal(await build.locator('[data-study]').count(),216)
+    await build.tap('[data-act="study"]')
+    await build.tap('[data-page="1"]')
+    await build.tap('[data-act="evolve1"]')
+    await build.tap('[data-act="evolve2"]')
+    await build.tap('[data-page="2"]')
+    await build.tap('[data-act="hire0"]')
+    await build.tap('[data-page="3"]')
+    await build.selectOption('#deckPick','3')
+    await build.tap('[data-act="stack"]')
+    await build.selectOption('#sinkPick','2')
+    await build.tap('[data-act="portal"]')
+    await build.tap('[data-page="4"]')
+    await build.tap('#labClose')
     await build.tap('#exit')
     await build.tap('#settings')
     await build.tap('#transfer')
@@ -150,17 +169,23 @@ async function check(engine){
     await build.waitForSelector('#arm')
     const restored=await build.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
     assert.equal(restored.design,1)
+    assert.equal(restored.mods[1],2)
+    assert.equal(restored.stack,3)
+    assert.deepEqual(restored.portal,[0,2])
+    assert.equal(restored.lab.crew[0],1)
+    assert.equal(await build.locator('#machine [data-bot]').count(),1)
+    assert.deepEqual(restored.lab.known,[0])
+    assert.equal(restored.rivets,17)
     assert(restored.levels[0]>0)
     await build.goto(url+'?explore')
-    await build.tap('#exploreList [data-open="1"]')
-    await build.tap('#exploreList [data-open="3"]')
-    assert.match(await build.innerText('#exploreInfo'),/Sample layout/)
+    await build.waitForSelector('#explorer[open]')
+    assert.match(await build.innerText('#exploreInfo'),/In progress/)
     await build.setViewportSize({width:844,height:390})
     await build.tap('#upLevel')
     await build.tap('#leaveExplore')
     assert.deepEqual(await build.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),restored)
     await build.close()
-    console.log(engine.name(),'blueprint discovery, bulk purchase, import and sample tour OK')
+    console.log(engine.name(),'blueprint discovery, bulk purchase, lab, import and explorer OK')
     const paused=fresh([0])
     paused.parts=[0,1,2]
     start(paused)
@@ -173,7 +198,7 @@ async function check(engine){
     await recovering.waitForSelector('#glow:visible')
     await recovering.close()
     const saved=fresh([0,1,2,0,1])
-    saved.reduced=true
+    saved.reduced=false
     saved.universe=[{cores:[0,0,1,1,2,2],power:0},{cores:[0,0,1,1,2,2],power:1}]
     saved.phase='shop'
     saved.big.built=Array.from({length:15},(_,i)=>i)
@@ -213,20 +238,45 @@ async function check(engine){
     await page.click('#exploreList [data-open="0"]')
     await page.click('#exploreList [data-open="0"]')
     assert.match(await page.innerText('#exploreInfo'),/Legacy reconstruction/)
+    await page.waitForSelector('#cutaway .prior',{state:'detached'})
+    const crank=await page.locator('#cutaway').evaluate(el=>{
+      const p=el.createSVGPoint().matrixTransform(el.getScreenCTM())
+      return [p.x,p.y]
+    })
+    await page.mouse.move(...crank)
+    await page.mouse.down()
+    await page.waitForTimeout(1150)
+    await page.mouse.up()
+    await page.waitForFunction(()=>document.querySelector('#exploreInfo').textContent.includes('18 machines. One crank'),null,{timeout:6500})
+    assert(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).lab.book.includes(18),key))
     await page.click('#leaveExplore')
-    console.log(engine.name(),'nested archive and legacy view OK')
-    await page.click('#practice')
+    await page.close()
+    console.log(engine.name(),'nested archive, legacy view and first crank OK')
     for(const i of [0,1,2,3]){
-      await page.click('[data-demo="'+i+'"]')
-      await page.click('#runButton')
-      await page.waitForTimeout(550)
-      await page.click('#forgeStage')
-      await page.click('#runButton')
-      await page.click('#bankRun')
-      await page.waitForSelector('#demoTabs')
+      const setup=fresh([0])
+      setup.universe=Array.from({length:i},()=>({cores:[0,1,2,0,1,2],power:0}))
+      if(i===3){setup.phase='universal';setup.cores=[0,1,2,0,1,2]}
+      const upper=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+      upper.setDefaultTimeout(7000)
+      upper.on('pageerror',e=>errors.push(String(e)))
+      await upper.addInitScript(([k,s])=>localStorage.setItem(k,JSON.stringify(s)),[key,setup])
+      await upper.goto(url+'?practice=dynamo')
+      assert.equal(await upper.locator('#practice, #forge[open]').count(),0)
+      if(i!==3){
+        await upper.click('#blueprint')
+        await upper.click('[data-scale="1"]')
+      }
+      await upper.click('#upperRun')
+      await upper.click('#runButton')
+      await upper.waitForTimeout(550)
+      await upper.click('#forgeStage')
+      await upper.click('#runButton')
+      await upper.click('#bankRun')
+      await upper.waitForSelector('#runButton:visible')
+      await upper.close()
     }
     assert.deepEqual(errors,[])
-    console.log(engine.name(),'all four practice controls OK')
+    console.log(engine.name(),'all four upper campaigns OK')
   } finally {await b.close()}
 }
 try{for(const engine of (process.env.ENGINE==='chromium'?[chromium]:process.env.ENGINE==='webkit'?[webkit]:[chromium,webkit]))await check(engine)}

@@ -1,3 +1,4 @@
+import {entries,studies,forms} from './invention.js'
 import {count,tunes,fresh,finish,available,restoreSystems} from './engine.js'
 import {patterns} from './drive.js'
 import {finishSystem,emptySystem,options} from './systems.js'
@@ -38,7 +39,12 @@ function build(b){
       }
     }
   }
-  return {parts,levels,layout,design:index(b.design,patterns.length),angle:num(b.angle)}
+  const mods={}
+  for(const id of parts)if(b.mods?.[id])mods[id]=index(b.mods[id],forms.length)
+  const portal=b.portal??[],stack=b.stack??null
+  check(Array.isArray(portal)&&(!portal.length||portal.length===2&&portal[0]!==portal[1]&&portal.every(i=>parts.includes(i))))
+  check(stack===null||parts.includes(stack))
+  return {parts,levels,layout,mods,portal,stack,design:index(b.design,patterns.length),angle:num(b.angle)}
 }
 function system(data,kind,n){
   const out=emptySystem()
@@ -79,5 +85,13 @@ export function restoreFile(text){
   check(out.patterns.includes(out.design))
   out.big=system(s.big,Math.min(n,2),out.cores.length)
   out.cosmos=system(s.cosmos,3,n)
+  const l=s.lab
+  if(l){
+    const ids=(items,n)=>[...new Set(items.map(i=>index(i,n)))]
+    check(Array.isArray(l.crew)&&l.crew.length===6)
+    out.lab={insight:num(l.insight),peak:index(l.peak,count+1),known:ids(l.known,studies.length),
+      book:ids(l.book,entries.length),crew:l.crew.map(i=>index(i,4)),seen:index(l.seen,entries.length+1),autoBuild:!!l.autoBuild}
+    out.rivets=num(s.rivets)
+  }else delete out.lab
   return restoreSystems(out)
 }

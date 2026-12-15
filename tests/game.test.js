@@ -339,3 +339,145 @@ test('all 18 builds have valid SVG and the correct generation of workshop tools'
   }
   assert.equal(tools.size,20)
 })
+
+import {study,studies,knowledge,hire,configure,strip,evolve,entries} from '../game/invention.js'
+import {circuit,chooseEvent,branch} from '../game/flow.js'
+
+function workshop(n){
+  const s=fresh()
+  s.phase='shop';s.coins=1e35
+  for(let i=1;i<n;i++)assert(buy(s,'part',i))
+  return s
+}
+test('all eight research trees have gated forks, ascension tiers and a working final principle',()=>{
+  const s=workshop(6)
+  s.lab.insight=999
+  assert(!study(s,0))
+  assert(buy(s,'part',6))
+  assert(!study(s,1))
+  assert(study(s,0))
+  assert(!study(s,0))
+  for(let i=7;i<count;i++)assert(buy(s,'part',i))
+  assert(!study(s,3))
+  assert(study(s,2))
+  assert(study(s,3))
+  for(const world of [0,1,2]){
+    if(world)s.universe.push({power:2,cores:[0,1,2,0,1,2]})
+    for(const node of studies){
+      if(!s.lab.known.includes(node.id))assert.equal(study(s,node.id),node.world===world)
+    }
+    assert.equal(s.lab.known.length,[120,168,216][world])
+  }
+  assert.deepEqual(knowledge(s),Array(24).fill(9))
+  assert(s.lab.book.includes(16))
+  const a=stats(s)
+  assert(a.masters.every(Boolean))
+  s.phase='ready';start(s)
+  assert.equal(s.run.flow.meters[3],1)
+  assert.equal(s.run.charge,1)
+  assert(!study(s,0))
+})
+test('evolution changes downstream shafts, refunds, and archives a frozen build',()=>{
+  const s=workshop(count),before=s.rivets
+  assert(!evolve(s,1,3))
+  for(const id of [1,2,4,6,8])assert(evolve(s,1,id))
+  assert(!evolve(s,1,9))
+  assert.equal(stats(s).net.nodes[2].ratio,-2)
+  assert(strip(s,1))
+  assert(!strip(s,1))
+  assert.equal(s.rivets,before)
+  for(const id of [1,3,5,7,9])assert(evolve(s,1,id))
+  assert.equal(stats(s).net.nodes[2].torque,2)
+  assert(study(s,0))
+  assert(hire(s,0))
+  assert(nextBuild(s,1))
+  assert.equal(s.rivets,0)
+  assert.deepEqual(s.mods,{})
+  assert.equal(s.big.archive[0].mods[1],9)
+  const restored=restoreFile(backup(s))
+  assert.deepEqual(restored.lab,s.lab)
+  assert.deepEqual(restored.big.archive[0],s.big.archive[0])
+  assert.equal(restored.lab.crew[0],1)
+  assert.equal(restored.lab.known[0],0)
+})
+test('helper ranks persist, Builder spends only when opted in and pauses for hand placement',()=>{
+  const s=workshop(32)
+  s.lab.insight=200
+  for(let i=0;i<6;i++){
+    for(let j=1;j<=3;j++)assert(hire(s,i))
+    assert(!hire(s,i))
+  }
+  assert(s.lab.book.includes(19))
+  for(const [opt,manual,n] of [[false,false,32],[true,true,32],[true,false,35]]){
+    s.manual=manual;s.lab.autoBuild=opt
+    s.phase='ready';start(s)
+    const a=stats(s)
+    for(let i=0;i<141;i++)step(s,a,.05,1)
+    finish(s)
+    assert.equal(s.parts.length,n)
+    assert.equal(s.mods[0],1)
+  }
+  assert.equal(s.last.built,3)
+})
+test('upper tools affect real charge and pulse routes and travel in checkpoints',()=>{
+  const s=workshop(9)
+  assert(!configure(s,'stack',[3]))
+  s.universe.push({cores:[0,1,2,0,1,2],power:0})
+  const a=stats(s)
+  assert(configure(s,'stack',[3]))
+  assert(stats(s).charge>a.charge)
+  assert(!configure(s,'portal',[0,2]))
+  s.universe.push({cores:[0,1,2,0,1,2],power:1})
+  assert(!configure(s,'portal',[0,0]))
+  assert(configure(s,'portal',[0,2]))
+  const b=stats(s)
+  assert.equal(b.links,a.links+2)
+  assert.equal(cascade(b.net,0,9).wave.find(n=>n.id===2).depth,1)
+  assert.equal(branch(b.net,0).length,9)
+  const copy=restoreFile(backup(s))
+  assert.equal(copy.stack,3)
+  assert.deepEqual(copy.portal,[0,2])
+})
+test('steam feedback powers idle turns and all six events pay along their displayed paths',()=>{
+  const s=workshop(count)
+  for(const i of [1,2,3,4,5])s.mods[i]=9
+  const a=stats(s)
+  s.phase='ready';start(s)
+  for(let i=0;i<120;i++)step(s,a,.05,1)
+  const r=s.run
+  assert(r.flow.meters.every(n=>n>0))
+  assert(r.flow.loop)
+  step(s,a,.05,0)
+  assert(s.lab.book.includes(6))
+  assert(s.lab.book.includes(20))
+  for(const [event,roll] of [[0,.6],[1,.96],[2,.14],[3,.3],[4,.45],[5,.01]]){
+    r.spark=1;r.gold=false
+    r.event=chooseEvent(r,a,()=>roll)
+    assert.equal(r.event,event)
+    const wave=circuit(a,r.spark,event).wave
+    if([1,5].includes(event))assert.equal(wave.length,count)
+    if(event===4)assert(wave.length>=2)
+    const links=r.links
+    assert(hit(s,a)>0)
+    assert.equal(r.links-links,wave.length)
+  }
+  finish(s)
+  assert(s.lab.book.includes(14))
+  assert.equal(entries.length,24)
+  assert.deepEqual(restoreFile(backup(s)).lab.book,s.lab.book)
+})
+test('legacy data receives one-time research credit and paused runs have working reservoirs',()=>{
+  const s=workshop(10)
+  s.rounds=42;s.cores=[1]
+  delete s.lab;delete s.mods;delete s.rivets
+  const copy=restoreFile(backup(s))
+  assert.equal(copy.lab.peak,count)
+  const amount=copy.lab.insight
+  assert(amount>20)
+  restoreSystems(copy)
+  assert.equal(copy.lab.insight,amount)
+  copy.phase='ready';start(copy);delete copy.run.flow
+  restoreSystems(copy)
+  step(copy,stats(copy),.05,1)
+  assert(copy.run.flow.meters[0]>0)
+})

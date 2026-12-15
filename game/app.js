@@ -1,6 +1,9 @@
+import {openLab} from './lab.js'
+import {events,circuit} from './flow.js'
+import {entries} from './invention.js'
 import {backup,restoreFile} from './backup.js'
 import {openExplorer} from './explorer.js'
-import {patterns,roles,cascade,role} from './drive.js'
+import {patterns,roles,role} from './drive.js'
 import {discover,affordableRanks} from './engine.js'
 import { openSystem } from './forge.js'
 import { systems,limit } from './systems.js'
@@ -12,7 +15,7 @@ import {mapMachine} from './assembly.js'
 import {icon,badge,svg,device,core} from './art.js'
 import {draw,frame,pointer,payout,chain,discharge,shower,motion} from './scene.js'
 import {landscape} from './sky.js'
-import {enable,sound,musicBox} from './sound.js'
+import {enable,sound,musicBox,machineBeat} from './sound.js'
 import {watchUpdates} from './update.js'
 
 const $=id=>document.getElementById(id)
@@ -21,11 +24,12 @@ let s=fresh(),saveWarning=false
 try {
   const stored=JSON.parse(localStorage.getItem(key))
   if(stored?.parts && stored?.universe) s=stored
+  else s.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 } catch {saveWarning=true}
 restoreSystems(s)
 let a=stats(s),held=null,drag=0,tab='part',previous=0,lastTick=0,saveTime=0,toastTimer,earned=0,compressing=false
 let seenPatterns=s.patterns.length
-const score=musicBox()
+const score=musicBox(),beat=machineBeat()
 const modal=$('dialog')
 const fx=name=>sound(name,s.sound)
 const universalStage=()=>['universal','complete'].includes(s.phase)
@@ -52,17 +56,35 @@ function init(){
   if(hasEnded()) journey(defaultScale())
   if(saveWarning)notice('Device storage unavailable. Progress may be lost.')
   const query=new URLSearchParams(location.search)
-  if(query.has('explore'))openExplorer(s,true)
+  if(query.has('explore'))openExplorer(s,save,defaultScale())
   else if(query.has('workbench'))freeBuild()
-  else if(query.has('practice')){
-    const index=['dynamo','observatory','clock','universal'].indexOf(query.get('practice'))
-    launch(Math.max(0,index),true)
-  }
   watchUpdates(save)
   requestAnimationFrame(loop)
 }
+// Each machine exposes one useful timing cue beside its charge meter.
+function dial(r){
+  const el=$('dial')
+  el.hidden=!r||s.parts.length<4
+  if(el.hidden)return
+  let fill,label
+  switch(a.ch){
+    case 0: fill=r.turns%8/8;label='Stamp '+(Math.floor(r.turns)%8)+'/8';break
+    case 1: fill=Math.min(1,r.turns/32);label='Boil '+Math.floor(fill*100)+'%';break
+    case 2: fill=r.hits?((r.hits-1)%3+1)/3:0;label='Grid ×'+(1+r.hits*.25);break
+    case 3: fill=r.time%8/8;label=fill>=.75?'Flare ×3':'Sun '+Math.ceil(6-r.time%8)+'s';break
+    case 4: fill=Math.min(1,r.hits/6);label='Time +'+Math.min(6,r.hits)+'s';break
+    case 5: fill=r.turns%5/5;label='Echo '+Math.floor(r.turns)%5+'/5';break
+  }
+  if(r.flow.loop&&Math.floor(r.time/3)%2){
+    label='Loop +'+Math.round((r.flow.multi-1)*100)+'%'
+    fill=r.flow.meters[4]
+  }
+  el.firstElementChild.style.transform='scaleX('+fill+')'
+  el.lastElementChild.textContent=label
+}
 function hud(){
   const r=s.run
+  dial(r)
   $('battery').hidden=!r||(!a.charge&&!r.burst&&a.design!==6)
   if(r&&!$('battery').hidden){
     const burst=r.burst>0
@@ -75,7 +97,7 @@ function hud(){
   $('fill').style.transform='scaleX('+remaining/a.duration+')'
   $('fill').classList.toggle('low',remaining/a.duration<.25)
   $('rpm').textContent=fmt((r?.speed||0)*60+.5)
-  $('rate').textContent=r?fmt(r.speed*a.power):'0'
+  $('rate').textContent=r?fmt(r.speed*a.power*r.flow.multi*(r.surge?.power||1)):'0'
   $('balance').textContent=fmt(s.coins)
   $('balance').classList.toggle('large',fmt(s.coins).length>5)
 }
@@ -114,10 +136,11 @@ function hints(){
   if(hasEnded())hint.hidden=true
   else if(r?.spark!=null){
     const hot=sparkFactor(r,a)>1
-    const next=(r.gold?'★ ':'')+(hot?['','Vent now! ×3','','Solar flare! ×3','On beat! ×2','Echo! ×2'][a.ch]:r.gold?'Tap for a full chain!':prompts[a.ch])
-    if(hint.textContent!==next)hint.innerHTML=icon('bolt')+next
+    const next=r.event>1&&!hot?events[r.event][2]:(r.gold?'★ ':'')+(hot?['','Vent now! ×3','','Solar flare! ×3','On beat! ×2','Echo! ×2'][a.ch]:r.gold?'Tap for a full chain!':prompts[a.ch])
+    if(hint.textContent!==next)hint.innerHTML=icon(events[r.event||0][1])+next
     $('glow').classList.toggle('hot',hot)
   }
+  else if(r?.surge)hint.innerHTML=icon(events[r.surge.event][1])+events[r.surge.event][0]+' ×'+(+r.surge.power.toFixed(2))
   else if(r?.boost>0)hint.innerHTML=icon('fast')+'Overdrive · '+r.combo+' streak'
   else if(!r)hint.innerHTML=icon('rotate')+(a.auto?'Turn or tap to start':'Drag in circles to crank')
   else if(held==null&&!a.auto)hint.textContent='Keep turning!'
@@ -135,10 +158,11 @@ function run(){
   save()
 }
 function strike(){
-  const target=s.run.spark,gold=s.run.gold
+  const target=s.run.spark,event=s.run.event||Number(!!s.run.gold),gold=event===1||event===5
   const amount=hit(s,a)
-  chain(s,target,amount,a,cascade(a.net,target,gold?s.parts.length:a.links).wave,gold)
-  fx(gold?'comet':'spark')
+  chain(s,target,amount,a,circuit(a,target,event).wave,gold)
+  if(!s.reduced)$('balance').animate([{transform:'scale(1)'},{transform:'scale(1.17) rotate(-4deg)',color:'#fff'},{transform:'scale(.96)'},{transform:'none'}],{duration:390})
+  fx(['spark','comet','steam','chime','charge','miracle'][event])
   frame(s);hints()
 }
 function down(e){
@@ -174,7 +198,7 @@ for(const el of [$('assembly'),$('drive')]){
   el.oncontextmenu=e=>e.preventDefault()
 }
 window.addEventListener('keydown',e=>{
-  if(modal.open||$('explorer').open||$('forge').open||$('bench').open||s.phase==='shop'||e.repeat)return
+  if($('lab').open||modal.open||$('explorer').open||$('forge').open||$('bench').open||s.phase==='shop'||e.repeat)return
   if(e.key==='Escape')return settings()
   if(e.key.toLowerCase()==='f'&&s.run?.spark!=null){e.preventDefault();return strike()}
   if(e.code!=='Space'||held||hasEnded()||e.target.matches('button:not(#drive)'))return
@@ -189,8 +213,8 @@ function loop(time){
   const dt=Math.max(0,Math.min((time-previous)/1000,.5))
   previous=time
   if(hasEnded()&&!$('explorer').open&&!modal.open&&!$('forge').open&&!document.hidden)frame(s)
-  if(!modal.open&&!$('explorer').open&&s.run&&!document.hidden){
-    const r=s.run,was=r.spark,boost=r.boost,bursts=r.bursts||0,rescues=r.rescues||0
+  if(!$('lab').open&&!modal.open&&!$('explorer').open&&s.run&&!document.hidden){
+    const r=s.run,was=r.spark,boost=r.boost,bursts=r.bursts||0,rescues=r.rescues||0,surge=r.surge
     // A slow frame should not lengthen a run. Integrate in short steps so
     // the crank still accelerates smoothly when the browser skips frames.
     const steps=Math.max(1,Math.ceil(dt/.05))
@@ -199,14 +223,16 @@ function loop(time){
       earned+=step(s,a,dt/steps,held?1+drag:0)
     }
     score(s,dt,Math.min(a.displaySpeed,r.speed),s.parts.length,a.ch,r.boost||r.burst)
+    beat(s,a.pipe.load,s.angle)
     if(r.rescues>rescues&&was!=null){
       discharge(s,a);fx('spark')
-      notice(a.design===9?'Ball lightning!':'Satellite saved a spark!')
+      notice(a.design===9?'Ball lightning!':r.rescues>cycle(s)?'Electrician saved a spark!':'Satellite saved a spark!')
     }
     if(r.bursts>bursts){discharge(s,a);fx('charge')}
-    if(was!==r.spark||r.spark!=null||(boost>0&&!r.boost))hints()
+    if(was==null&&r.spark!=null)$('notice').hidden=true
+    if(surge!==r.surge||was!==r.spark||r.spark!=null||(boost>0&&!r.boost))hints()
     if(earned&&time-lastTick>(s.parts.length>=18?340:195)){
-      payout(s,earned);fx('tick');lastTick=time;earned=0
+      payout(s,earned);lastTick=time;earned=0
     }
     frame(s);hud()
     if(!r.left)endRun()
@@ -216,7 +242,12 @@ function loop(time){
 }
 function endRun(){
   $('particles').replaceChildren()
-  finish(s);release();drag=0;earned=0;tab='part'
+  const book=s.run.bookAtStart??s.lab.book.length
+  finish(s)
+  if(s.patterns.length>seenPatterns){s.newDesign=true;seenPatterns=s.patterns.length}
+  if(s.last.built||s.lab.crew[1])draw(s,s.last.built?s.parts.at(-1):null)
+  if(s.lab.book.length>book)notice('Discovery · '+entries[s.lab.book.at(-1)][0])
+  release();drag=0;earned=0;tab='part'
   fx('finish');workshop()
 }
 function workshop(){
@@ -234,6 +265,9 @@ function workshop(){
 function list(){
   $('purse').innerHTML=icon('coin',25)+fmt(s.coins)
   $('result').innerHTML=s.last?'Last run '+icon('coin',19)+'+'+fmt(s.last.earned)+' · '+s.last.turns+' turns · '+s.last.hits+' sparks':'Earn coins by turning the crank.'
+  $('labButton').classList.toggle('new',s.lab.seen<s.lab.book.length)
+  $('labButton').textContent=s.lab.seen<s.lab.book.length?'Lab ★':'Lab'
+  if(s.last?.built)$('result').textContent='Builder fitted '+s.last.built+' parts · +'+fmt(s.last.earned)+' coins'
   $('designs').classList.toggle('new',!!s.newDesign)
   $('designs').textContent=s.newDesign?'Designs ★':'Designs'
   $('tuneTab').classList.toggle('ready',tab!=='tune'&&tunes.some((t,i)=>s.parts.length>=t[3]&&s.levels[i]<t[4]&&s.coins>=price(s,'tune',i)))
@@ -242,7 +276,6 @@ function list(){
   $('tuneTab').classList.toggle('selected',tab==='tune')
   $('partsTab').textContent='Parts '+s.parts.length+'/'+count
   $('placement').hidden=tab!=='part'
-  $('runsTab').textContent=s.cores.length||cycle(s)?'Runs':'Practice'
   $('mode').setAttribute('aria-pressed',!!s.manual)
   $('mode').hidden=s.parts.length===count
   $('arrange').hidden=s.parts.length<2
@@ -298,7 +331,11 @@ function installed(id){
     notice('Blueprint found · '+patterns[s.patterns.at(-1)][0])
   }
   enable();fx('buy')
-  if(id!==null)draw(s,id)
+  if(id!==null){
+    draw(s,id)
+    const unlock={4:'Evolve a part',7:'Research unlocked',12:'Hire an Oiler',16:'Engineer available',20:'Collector available',24:'Electrician available',28:'Inspector available',32:'Builder available',34:'Final evolutions unlocked'}
+    if(unlock[s.parts.length]&&s.lab.peak===s.parts.length&&!s.cores.length&&!cycle(s))notice('Lab · '+unlock[s.parts.length])
+  }
   refresh();list();save()
 }
 $('mode').onclick=()=>{
@@ -328,9 +365,9 @@ $('exit').onclick=leaveShop
 $('next').onclick=()=>{
   if(s.parts.length===count)return compress()
   leaveShop()
-  if(a.auto)run()
+  if(a.auto){enable();run()}
 }
-$('runsTab').onclick=()=>s.cores.length||cycle(s)?journey(s.cores.length?1:2):launch(0,true)
+$('runsTab').onclick=()=>journey(s.cores.length?1:cycle(s)?2:0)
 $('shop').onclick=workshop
 $('blueprint').onclick=()=>journey(defaultScale())
 $('settings').onclick=settings
@@ -378,6 +415,13 @@ function designs(){
   })
 }
 $('designs').onclick=designs
+function lab(page){
+  openLab(s,close=>{
+    if(close){draw(s);refresh();if(s.phase==='shop')list()}
+    save()
+  },page)
+}
+$('labButton').onclick=()=>lab(s.lab.peak<7?1:0)
 function transfer(){
   show('<h2>Save file</h2><p>Save a copy to Files, then load it from another browser or the installed app. Your current run is banked in the copy. Free build stays on this device.</p>'+
     '<button id="download" class="big yellow">Save a copy</button><button class="row" id="loadFile">Load from Files</button>'+
@@ -414,7 +458,8 @@ function settings(){
   show('<h2>'+(s.run?'Paused':'Settings')+'</h2>'+
     (s.run?'<button class="big red" id="resume">Resume</button>':'')+
     '<button id="map" class="row">'+icon('gear')+'<span>Machine map</span>'+icon('play',16)+'</button>'+
-    '<button id="exhibit" class="row">'+icon('star')+'<span>Tour a sample universe</span>'+icon('play',16)+'</button>'+
+    '<button id="journal" class="row">'+icon('star')+'<span>Field journal</span>'+s.lab.book.length+'/'+entries.length+'</button>'+
+    '<button id="exhibit" class="row">'+icon('star')+'<span>Explore your machines</span>'+icon('play',16)+'</button>'+
     '<button id="transfer" class="row">'+icon('menu')+'<span>Save file</span>'+icon('play',16)+'</button>'+
     '<button id="audio" class="row">'+icon(s.sound?'sound':'mute')+'<span>Sound</span>'+(s.sound?'On':'Off')+'</button>'+
     '<button id="music" class="row">'+icon('gauge')+'<span>Mechanical music</span>'+(s.music?'On':'Off')+'</button>'+
@@ -425,7 +470,8 @@ function settings(){
     (s.run?'<button class="row" id="stop">End run &amp; bank coins</button>':'')+
     (s.run?'':'<button class="big red" id="resume">Back</button>'))
   $('map').onclick=()=>journey(0)
-  $('exhibit').onclick=()=>{enable();openExplorer(s,true)}
+  $('exhibit').onclick=()=>{enable();openExplorer(s,save,defaultScale())}
+  $('journal').onclick=()=>lab(4)
   $('transfer').onclick=transfer
   $('audio').onclick=()=>{toggleSound();settings()}
   $('music').onclick=()=>{s.music=!s.music;enable();settings();save()}
@@ -439,7 +485,7 @@ function journey(scale){
   if(scale===0){
     body+='<h3>'+plans[chapter(s)][0]+' · '+patterns[a.design][0]+'</h3><p>'+effects[chapter(s)]+'</p>'
     if(condition(s)>=0)body+='<p class="summary">'+conditions[condition(s)]+'</p>'
-    body+='<p>'+s.parts.length+' / '+count+' parts · '+a.duration.toFixed(1)+'s stamina<br>'+(a.power<1000?Number(a.power.toFixed(2)):fmt(a.power))+' coins / turn · '+Math.round(a.auto*60)+' auto RPM</p><p>Sparks start with '+a.links+' links. Signals extend the chain. Every fourth catch hits all parts for triple value.'+(cycle(s)?' Your satellites catch '+cycle(s)+' missed sparks per run.':'')+'</p>'
+    body+='<p>'+s.parts.length+' / '+count+' parts · '+a.duration.toFixed(1)+'s stamina<br>'+(a.power<1000?Number(a.power.toFixed(2)):fmt(a.power))+' coins / turn · '+Math.round(a.auto*60)+' auto RPM</p><p>Sparks start with '+a.links+' links. Signals extend the chain. Golden gears strike all parts for triple value. Every fourth catch is guaranteed gold.'+(cycle(s)?' Your satellites catch '+cycle(s)+' missed sparks per run.':'')+'</p>'
   } else {
     const universal=scale===2
     body+='<h3>'+(universal?(done?'The universe is turning!':'Universal machine'):greatNames[big])+'</h3><div id="diagram">'+mapMachine(s,universal)+'</div>'
@@ -466,12 +512,12 @@ function journey(scale){
     }
   }
   body+='<button class="row" id="explore">'+icon('focus')+'<span>Explore inside</span>'+icon('play',16)+'</button>'
-  body+='<button id="practice" class="big practice">'+icon('play')+'Practice larger runs</button>'
   show(body)
   if($('diagram')){
     $('diagram').onclick=()=>$('explore').click()
   }
   if(done&&scale===2){
+    if(!s.lab.book.includes(18))$('explore').querySelector('span').textContent='Find your first crank'
     $('content').classList.add('victory')
     const diagram=$('diagram'),spin=motion(diagram)
     diagram.after($('explore'))
@@ -482,26 +528,17 @@ function journey(scale){
     }
     requestAnimationFrame(animate)
   }
-  $('explore').onclick=()=>{enable();openExplorer(s,false,scale)}
-  $('practice').onclick=()=>launch(scale===2?3:Math.min(2,cycle(s)),true)
+  $('explore').onclick=()=>{enable();openExplorer(s,save,scale)}
   if($('upperRun'))$('upperRun').onclick=()=>launch(scale===2?3:cycle(s))
   document.querySelectorAll('[data-scale]').forEach(el=>el.onclick=()=>journey(+el.dataset.scale))
   if($('ascend'))$('ascend').onclick=compress
 }
-function launch(kind,demo=false){
-  if(!demo&&s.run){
+function launch(kind){
+  if(s.run){
     notice('Finish this small run first.')
     return
   }
-  openSystem(s,kind,{demo,save,exit:progress=>{
-    if(demo){
-      const url=new URL(location.href)
-      if(url.searchParams.has('practice')){
-        url.searchParams.delete('practice')
-        history.replaceState(null,'',url.href)
-      }
-      return
-    }
+  openSystem(s,kind,{save,exit:progress=>{
     if(progress&&kind===3&&finishUniverse(s)){
       fx('compress');draw(s);refresh();save();journey(2)
       if(!s.reduced)shower(modal,48)
@@ -524,7 +561,7 @@ function compress(){
   const final=big&&cycle(s)===2
   if(big&&!bigReady(s))return launch(cycle(s))
   show('<h2>'+(big?'Ascend':'Compress')+'</h2><h3>'+(big?greatNames[cycle(s)]:plans[chapter(s)][0])+' complete!</h3><p>'+
-    (final?'Choose the last power for the final nine universal parts.':big?'The six modules form a universal part. A satellite catches an extra missed spark each run. Choose a permanent power.':'Choose a module for '+greatNames[cycle(s)]+'. It powers each new small machine until you ascend. Coins and upgrades reset.')+'</p>'+
+    (final?'Choose the last power for the final nine universal parts.':big?'The six modules form a universal part. A satellite catches an extra missed spark each run. Choose a permanent power.':'Choose a module for '+greatNames[cycle(s)]+'. It powers each new small machine until you ascend. Coins, rivets and part upgrades reset. Your crew, research, designs and journal stay.')+'</p>'+
     choices.map(([name,detail],i)=>'<button class="option" data-choice="'+i+'">'+svg('-63 -63 126 126',core(i)).replace('<svg ','<svg width="53" height="53" ')+'<span class="info"><strong>'+name+'</strong>'+detail+'</span></button>').join(''))
   document.querySelectorAll('[data-choice]').forEach(el=>el.onclick=async()=>{
     if(compressing)return
@@ -534,7 +571,7 @@ function compress(){
     save();enable();fx('compress');modal.close()
     $('workshop').hidden=true
     document.body.classList.remove('shopping')
-    if(!s.reduced)await $('machine').animate([{transform:'scale(1)'},{transform:'scale(.08) rotate(360deg)',opacity:.1}],{duration:750,easing:'ease-in'}).finished
+    if(!s.reduced)await $('machine').animate([{transform:'scale(1)'},{transform:'scale(1.05,.86) translateY(4%)',offset:.28},{transform:'scale(.94,1.07)',offset:.47},{transform:'scale(.12) rotate(360deg)',offset:.88},{transform:'scale(.18) rotate(360deg)',opacity:.1}],{duration:950,easing:'ease-in-out'}).finished
     compressing=false;draw(s);refresh()
     launch(big?3:cycle(s))
   })
